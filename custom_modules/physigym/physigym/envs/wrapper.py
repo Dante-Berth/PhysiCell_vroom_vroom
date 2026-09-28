@@ -4,7 +4,7 @@ import numpy as np
 import os
 import pandas as pd
 import shutil
-from init_conds import generate_initial_condition
+from init_conds import draw_thresholds, generate_initial_condition
 from pathlib import Path
 
 
@@ -424,6 +424,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
         # ── Mode tracking ────────────────────────────────────────
         self.mode = "train"
         self.type_mode = "init"
+        self.ic_threshold = float("nan")
         self._test_mode_idx = 0
         self.frequence_episode_test = frequence_episode_test
 
@@ -514,6 +515,12 @@ class PhysiCellModelWrapper(gym.Wrapper):
         gen_cfg = self.generation_cfg.copy()
         gen_cfg["seed"] = self.generation_cfg["seed"] + episode
         gen_cfg["csv_path"] = csv_path
+        gen_cfg["params"], self.ic_threshold = draw_thresholds(
+            gen_cfg["params"], gen_cfg["seed"]
+        )
+        if chosen_mode != "network_field":
+            # only network_field reads the threshold
+            self.ic_threshold = float("nan")
 
         _, self.type_mode = generate_initial_condition(**gen_cfg)
         self.update_cell_path_cell_folder(csv_path)
@@ -529,6 +536,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
         csv_path = self.list_csv[self.current_csv_idx % len(self.list_csv)]
         self.current_csv_idx += 1
         self.type_mode = "replay"
+        self.ic_threshold = float("nan")
         self.update_cell_path_cell_folder(csv_path)
 
     # ── Core gym interface ───────────────────────────────────────
@@ -615,6 +623,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
 
         info["train_test"] = self.mode
         info["type_mode"] = self.type_mode
+        info["ic_threshold"] = self.ic_threshold
         info["step_episode"] = 0
 
         return obs, info
@@ -742,6 +751,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
             {
                 "dose_spent": dose_spent,
                 "type_mode": self.type_mode,
+                "ic_threshold": self.ic_threshold,
                 "step_episode": self.env.unwrapped.step_episode,
                 "train_test": self.mode,
             }

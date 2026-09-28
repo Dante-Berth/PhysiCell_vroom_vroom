@@ -74,12 +74,17 @@ def generate_balanced_fields(
     return fields
 
 
-def weighted_pick(arr, threshold, n=1):
+def weighted_pick(arr, threshold, n=1, replace=True):
     # mask only the values above threshold
     mask = arr > threshold
 
     # get coordinates of valid pixels
     coords = np.argwhere(mask)
+    if not replace and len(coords) < n:
+        # a short population is the failure matched sampling exists to remove
+        raise ValueError(
+            f"{len(coords)} voxels above threshold {threshold}, {n} cells requested"
+        )
 
     # get the corresponding probabilities
     probs = arr[mask].astype(float)
@@ -87,9 +92,27 @@ def weighted_pick(arr, threshold, n=1):
     # normalize probabilities to sum to 1
     probs /= probs.sum()
     # weighted choice
-    idx = np.random.choice(len(coords), size=n, p=probs, replace=True)
+    idx = np.random.choice(len(coords), size=n, p=probs, replace=replace)
 
     return coords[idx]
+
+
+def draw_thresholds(params, seed):
+    """Resolve (lo, hi) thresholds to one value per episode.
+
+    One uniform draw is shared by every cell type, so compactness varies between
+    episodes but not between types. Returns the resolved params and the tumour's
+    threshold, for logging.
+    """
+    u = np.random.default_rng(seed).uniform()
+    resolved = {}
+    for ct, p in params.items():
+        th = p["threshold"]
+        if isinstance(th, (list, tuple)):
+            th = th[0] + u * (th[1] - th[0])
+        resolved[ct] = {**p, "threshold": float(th)}
+    drawn = resolved.get("tumor", next(iter(resolved.values())))["threshold"]
+    return resolved, drawn
 
 
 def df_cells(x, y, cell_type):
@@ -238,7 +261,9 @@ def rectangle_mode(params, bounds):
     return pd.concat([tumor, macrophage, t_cell], ignore_index=True)
 
 
-def generate_synthetic_network_field(params, bounds, amplitude=1, save=False):
+def generate_synthetic_network_field(
+    params, bounds, amplitude=1, save=False, matched=False
+):
     domain_size = int(bounds[0][1] - bounds[0][0]), int(bounds[1][1] - bounds[1][0])
     fields = generate_balanced_fields(
         domain_size=domain_size, params=params, amplitude=amplitude
@@ -253,11 +278,23 @@ def generate_synthetic_network_field(params, bounds, amplitude=1, save=False):
     if n_types == 1:
         axes = np.array([axes])
 
+    taken = np.zeros(domain_size, dtype=bool)
     for row_idx, ct in enumerate(list(params.keys())):
         field = fields[ct]
+        if matched:
+            # Sample without replacement and blank voxels used by earlier types, so
+            # no draw is lost to the drop_duplicates below and every type starts
+            # at exactly number_cells. Otherwise the loss grows with the threshold
+            # (128 requested -> ~97 realised at 0.85) and a cell count would reveal
+            # compactness.
+            field = np.where(taken, -np.inf, field)
         coords = weighted_pick(
-            field, threshold=params[ct]["threshold"], n=params[ct]["number_cells"]
+            field,
+            threshold=params[ct]["threshold"],
+            n=params[ct]["number_cells"],
+            replace=not matched,
         )
+        taken[coords[:, 0], coords[:, 1]] = True
         xs = coords[:, 0]
         ys = coords[:, 1]
         if save:
@@ -295,7 +332,7 @@ def generate_synthetic_network_field(params, bounds, amplitude=1, save=False):
 # CSV + Plot
 # ============================================================
 def generate_initial_condition(
-    csv_path, mode, x_min, x_max, y_min, y_max, params, seed=42
+    csv_path, mode, x_min, x_max, y_min, y_max, params, seed=42, matched=False
 ):
     set_seed(seed)
     bounds = ((x_min, x_max), (y_min, y_max))
@@ -320,7 +357,7 @@ def generate_initial_condition(
         df = random_mode(params, bounds)
 
     elif mode == "network_field":
-        df = generate_synthetic_network_field(params, bounds)
+        df = generate_synthetic_network_field(params, bounds, matched=matched)
 
     else:
         raise ValueError(mode)

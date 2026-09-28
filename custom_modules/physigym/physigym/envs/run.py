@@ -251,6 +251,7 @@ def actor_process(
                     "timestamp": time.time() - begin_time,
                     "train_test": train_test,
                     "type_mode": type_mode,
+                    "ic_threshold": float(info.get("ic_threshold", float("nan"))),
                     # action-smoothness metrics from wrapper (0.0 if absent)
                     "action_step_delta_mean": float(
                         info.get("action_step_delta_mean", 0.0)
@@ -526,6 +527,7 @@ def _emit_episode_stats(stats_queue, i, info, ep_ret, local_step, begin_time):
         "timestamp": time.time() - begin_time,
         "train_test": train_test,
         "type_mode": type_mode,
+        "ic_threshold": float(info.get("ic_threshold", float("nan"))),
         "action_step_delta_mean": float(info.get("action_step_delta_mean", 0.0)),
         "action_step_delta_std": float(info.get("action_step_delta_std", 0.0)),
         "action_autocorr_lag1": float(info.get("action_autocorr_lag1", 0.0)),
@@ -664,6 +666,9 @@ def run_random_policy(d_arg):
                         f"charts/{split}_action_autocorr_lag1": a_autocorr,
                         f"charts/{split}_{typemode}_action_delta_mean": a_delta_mean,
                         f"charts/{split}_{typemode}_action_autocorr": a_autocorr,
+                        f"charts/{split}_ic_threshold": float(
+                            info.get("ic_threshold", float("nan"))
+                        ),
                     }
 
                     buf = return_buffers[split]
@@ -825,6 +830,9 @@ def run_heuristic_policy(d_arg):
                         f"charts/{split}_episode_length": ep_len,
                         f"charts/{split}_action_autocorr_lag1": a_autocorr,
                         f"charts/{split}_{typemode}_action_autocorr": a_autocorr,
+                        f"charts/{split}_ic_threshold": float(
+                            info.get("ic_threshold", float("nan"))
+                        ),
                     }
                     buf = return_buffers[split]
                     if len(buf) >= 10:
@@ -1194,6 +1202,10 @@ def run_async_sac(d_arg):
                 log_dict[f"charts/{split}_action_delta_mean"] = a_delta_mean
                 log_dict[f"charts/{split}_action_delta_std"] = a_delta_std
                 log_dict[f"charts/{split}_action_autocorr_lag1"] = a_autocorr
+                # per-episode IC threshold, to bin returns by compactness offline
+                log_dict[f"charts/{split}_ic_threshold"] = stat.get(
+                    "ic_threshold", float("nan")
+                )
 
                 # ── Q-value calibration (test episodes only) ─────────
                 q_calib = stat.get("q_calibration_data", None)
@@ -1449,6 +1461,19 @@ if __name__ == "__main__":
     parser.add_argument("--tumor", type=int, default=128)
     parser.add_argument("--Macrophage", type=int, default=32)
     parser.add_argument("--T_cells", type=int, default=32)
+    parser.add_argument(
+        "--threshold_min",
+        type=float,
+        default=0.55,
+        help="network_field IC threshold; drawn per episode in [min, max] when they differ.",
+    )
+    parser.add_argument("--threshold_max", type=float, default=0.55)
+    parser.add_argument(
+        "--matched_ic",
+        default="false",
+        help="Sample network_field ICs without replacement so every episode starts "
+        "at exactly --tumor/--Macrophage/--T_cells cells, whatever the threshold.",
+    )
     parser.add_argument("--frequence_episode_test", type=int, default=4)
     parser.add_argument("--img_mc_grid_size", type=int, default=64)
     parser.add_argument("--w_cell", type=float, default=0.3)
@@ -1636,20 +1661,25 @@ if __name__ == "__main__":
         "rl_threads": args.rl_threads,
     }
 
+    threshold = (
+        args.threshold_min
+        if args.threshold_min == args.threshold_max
+        else [args.threshold_min, args.threshold_max]
+    )
     params = {
         "tumor": {
             "correlation_length": 45,
-            "threshold": 0.55,
+            "threshold": threshold,
             "number_cells": args.tumor,
         },
         "macrophage": {
             "correlation_length": 45,
-            "threshold": 0.55,
+            "threshold": threshold,
             "number_cells": args.Macrophage,
         },
         "t_cell": {
             "correlation_length": 45,
-            "threshold": 0.55,
+            "threshold": threshold,
             "number_cells": args.T_cells,
         },
     }
@@ -1657,6 +1687,7 @@ if __name__ == "__main__":
     d_arg_generation = {
         "params": params,
         "seed": i_seed,
+        "matched": args.matched_ic.lower() == "true",
         "mode_train": ["network_field"],
         "mode_test": ["rectangle"],
     }
