@@ -1474,6 +1474,18 @@ if __name__ == "__main__":
         help="Sample network_field ICs without replacement so every episode starts "
         "at exactly --tumor/--Macrophage/--T_cells cells, whatever the threshold.",
     )
+    parser.add_argument(
+        "--influx",
+        default="false",
+        help="C13: deliver drug_1_dose as a Dirichlet value on the x_min wall "
+        "(set_wall_influx) instead of a disc. Charged at the commanded value.",
+    )
+    parser.add_argument(
+        "--drug_D",
+        type=float,
+        default=None,
+        help="Override drug_1's diffusion coefficient (micron^2/min). C13 uses 30.",
+    )
     parser.add_argument("--frequence_episode_test", type=int, default=4)
     parser.add_argument("--img_mc_grid_size", type=int, default=64)
     parser.add_argument("--w_cell", type=float, default=0.3)
@@ -1569,6 +1581,8 @@ if __name__ == "__main__":
         "wandb_track": b_wandb,
         "seed": i_seed,
         "max_time": args.max_time_episode,
+        "influx": args.influx.lower() == "true",
+        "drug_D": args.drug_D,
     }
 
     d_arg_wandb = {

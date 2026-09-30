@@ -167,6 +167,12 @@ static PyObject* physicell_start(PyObject *self, PyObject *args) {
         Cell_Container* cell_container = create_cell_container_for_microenvironment(microenvironment, mechanics_voxel_size);
 
         // reset tissue
+        // C13: the wall influx is a Dirichlet state that outlives the episode; clear it
+        // so the first diffusion step of a new episode starts with the wall off.
+        if (parameters.doubles.find_index("drug_1_influx") > -1) {
+            set_wall_influx("drug_1", 0.0);
+        }
+
         std::cout << "reset tissue ..." << std::endl;
         display_cell_definitions(std::cout);
         setup_tissue();  // modify this in the custom code
@@ -279,8 +285,15 @@ static PyObject* physicell_step(PyObject *self, PyObject *args) {
                 double target_r = parameters.doubles("drug_1_radius");
                 double target_dose = parameters.doubles("drug_1_dose");
 
+                // C13: drug_1_influx = 1 delivers the dose as a wall value on x_min instead
+                // of a disc. The parameter is optional so older settings XMLs are unchanged.
+                bool influx = (parameters.doubles.find_index("drug_1_influx") > -1)
+                    && (parameters.doubles("drug_1_influx") > 0.5);
+
                 // Execute the targeted dose and capture the total mass administered
-                double amount_used = add_local_substrate("drug_1", target_x, target_y, target_r, target_dose);
+                double amount_used = influx
+                    ? set_wall_influx("drug_1", target_dose)
+                    : add_local_substrate("drug_1", target_x, target_y, target_r, target_dose);
 
                 // Save the amount used to a custom parameter so Python can pull it as a penalty
                 parameters.doubles("drug_1_amount_used") = amount_used;

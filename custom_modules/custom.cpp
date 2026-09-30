@@ -221,6 +221,40 @@ int add_substrate(std::string s_substrate, double r_dose) {
     }
     return 0;
 }
+// C13: one-sided influx. Clamps s_substrate to r_value on the x_min wall (a Dirichlet
+// condition, applied by BioFVM on every diffusion step until the next call), so the drug
+// enters from one side and decays with distance from it. The action has no position.
+// r_value <= 0 switches the wall OFF rather than clamping it to 0: a zero-valued
+// Dirichlet wall is a sink that drains the domain.
+// Returns r_value * domain volume, so that get_dose_spent (amount / total_volume)
+// charges exactly the commanded wall value, the same scale as a full-coverage disc.
+double set_wall_influx(std::string s_substrate, double r_value) {
+    int k = microenvironment.find_density_index(s_substrate);
+    bool on = r_value > 0.0;
+    int n_sub = microenvironment.number_of_densities();
+    for (unsigned int kz = 0; kz < microenvironment.mesh.z_coordinates.size(); kz++) {
+        for (unsigned int j = 0; j < microenvironment.mesh.y_coordinates.size(); j++) {
+            int n = microenvironment.voxel_index(0, j, kz);
+            if (on) {
+                // only this substrate is clamped; the others stay free on the wall
+                for (int s = 0; s < n_sub; s++) {
+                    microenvironment.set_substrate_dirichlet_activation(s, n, false);
+                }
+                microenvironment.update_dirichlet_node(n, k, r_value);
+            } else {
+                microenvironment.set_substrate_dirichlet_activation(k, n, false);
+                microenvironment.remove_dirichlet_node(n);
+            }
+        }
+    }
+    if (!on) { return 0.0; }
+    double volume = 0.0;
+    for (unsigned int n = 0; n < microenvironment.number_of_voxels(); n++) {
+        volume += microenvironment.mesh.voxels[n].volume;
+    }
+    return r_value * volume;
+}
+
 double add_local_substrate(std::string s_substrate, double center_x, double center_y, double radius, double r_dose) {
     int k = microenvironment.find_density_index(s_substrate);
     double total_drug_added = 0.0;

@@ -111,6 +111,18 @@ def make_physigym_env(env_id: int, cfg: dict):
         os.makedirs(out_path, exist_ok=True)
         root.xpath("//save/folder")[0].text = out_path
         root.xpath("//initial_conditions/cell_positions/filename")[0].text = env_cells
+        # C13: wall influx instead of the disc (physicellmodule.cpp reads drug_1_influx,
+        # and an XML without it keeps the disc), and drug_1's diffusion coefficient.
+        if sim_cfg.get("influx"):
+            up = root.xpath("//user_parameters")[0]
+            if not up.xpath("./drug_1_influx"):
+                etree.SubElement(up, "drug_1_influx", type="double", units="", description="")
+            up.xpath("./drug_1_influx")[0].text = "1"
+        if sim_cfg.get("drug_D") is not None:
+            root.xpath(
+                "//microenvironment_setup/variable[@name='drug_1']"
+                "/physical_parameter_set/diffusion_coefficient"
+            )[0].text = repr(float(sim_cfg["drug_D"]))
         tree.write(env_xml, pretty_print=True)
 
         local_model_cfg = model_cfg.copy()
