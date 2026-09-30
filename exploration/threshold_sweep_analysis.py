@@ -11,6 +11,7 @@ compactness, image modes lose less return than scalar modes as the threshold ris
 
     python threshold_sweep_analysis.py                  # test split, last half of training
     python threshold_sweep_analysis.py --split train --from-frac 0.0
+    python threshold_sweep_analysis.py --project SAC_ASYNC_TME_INFLUX_RANDOM_THRESHOLD  # C13
 """
 import argparse
 import os
@@ -26,22 +27,32 @@ ENTITY, PROJECT = "thomas-phd", "SAC_ASYNC_TME_UNIFORM_RANDOM_THRESHOLD"
 def mode_of(name):
     if name.startswith("random_baseline"):
         return "random"
-    m = re.match(r"SAC_(.+?)_thr", name)
+    m = re.match(r"SAC_(.+?)_(?:influx|thr)", name)
     return m.group(1) if m else name
 
 
-def fetch(split, cache):
+def seed_of(run):
+    """The seed from the run config; run names end in a timestamp, so `seed(\d+)$`
+    matched nothing and every run came out as seed -1 (n = 1 per mode)."""
+    seed = (run.config.get("simulation") or {}).get("seed")
+    if seed is None:
+        m = re.search(r"seed(\d+)(?:_\d+)?$", run.name)
+        seed = m.group(1) if m else -1
+    return int(seed)
+
+
+def fetch(split, cache, project):
     if os.path.exists(cache):
         return pd.read_csv(cache)
     api = wandb.Api(timeout=60)
     keys = [f"charts/{split}_return_raw", f"charts/{split}_ic_threshold", "samples_drained"]
     rows = []
-    for run in api.runs(f"{ENTITY}/{PROJECT}"):
-        seed = re.search(r"seed(\d+)$", run.name)
+    for run in api.runs(f"{ENTITY}/{project}"):
+        seed = seed_of(run)
         for r in run.scan_history(keys=keys):
             rows.append({
                 "run": run.name, "state": run.state, "mode": mode_of(run.name),
-                "seed": int(seed.group(1)) if seed else -1,
+                "seed": seed,
                 "samples": r["samples_drained"],
                 "ret": r[keys[0]], "thr": r[keys[1]],
             })
@@ -57,14 +68,15 @@ def main():
                     help="keep episodes after this fraction of each run's samples")
     ap.add_argument("--bins", type=float, nargs="+", default=[0.45, 0.55, 0.65, 0.75, 0.85])
     ap.add_argument("--out", default="output/threshold_sweep")
+    ap.add_argument("--project", default=PROJECT)
     ap.add_argument("--refresh", action="store_true", help="ignore the cached wandb pull")
     a = ap.parse_args()
 
     os.makedirs(a.out, exist_ok=True)
-    cache = f"{a.out}/episodes_{a.split}.csv"
+    cache = f"{a.out}/episodes_{a.project}_{a.split}.csv"
     if a.refresh and os.path.exists(cache):
         os.remove(cache)
-    df = fetch(a.split, cache).dropna(subset=["thr"])
+    df = fetch(a.split, cache, a.project).dropna(subset=["thr"])
     if df.empty:
         raise SystemExit(f"no {a.split} episodes with an ic_threshold yet")
 
