@@ -12,6 +12,7 @@ compactness, image modes lose less return than scalar modes as the threshold ris
     python threshold_sweep_analysis.py                  # test split, last half of training
     python threshold_sweep_analysis.py --split train --from-frac 0.0
     python threshold_sweep_analysis.py --project SAC_ASYNC_TME_INFLUX_RANDOM_THRESHOLD  # C13
+    python threshold_sweep_analysis.py --project SAC_ASYNC_TME_INFLUX_RANDOM_THRESHOLD --by ic_band_frac
 """
 import argparse
 import os
@@ -41,11 +42,11 @@ def seed_of(run):
     return int(seed)
 
 
-def fetch(split, cache, project):
+def fetch(split, cache, project, by="ic_threshold"):
     if os.path.exists(cache):
         return pd.read_csv(cache)
     api = wandb.Api(timeout=60)
-    keys = [f"charts/{split}_return_raw", f"charts/{split}_ic_threshold", "samples_drained"]
+    keys = [f"charts/{split}_return_raw", f"charts/{split}_{by}", "samples_drained"]
     rows = []
     for run in api.runs(f"{ENTITY}/{project}"):
         seed = seed_of(run)
@@ -69,20 +70,25 @@ def main():
     ap.add_argument("--bins", type=float, nargs="+", default=[0.45, 0.55, 0.65, 0.75, 0.85])
     ap.add_argument("--out", default="output/threshold_sweep")
     ap.add_argument("--project", default=PROJECT)
+    ap.add_argument("--by", default="ic_threshold", choices=["ic_threshold", "ic_band_frac"],
+                    help="C13: ic_band_frac = IC tumour fraction within 17.5 um of the wall")
     ap.add_argument("--refresh", action="store_true", help="ignore the cached wandb pull")
     a = ap.parse_args()
 
     os.makedirs(a.out, exist_ok=True)
-    cache = f"{a.out}/episodes_{a.project}_{a.split}.csv"
+    cache = f"{a.out}/episodes_{a.project}_{a.split}_{a.by}.csv"
     if a.refresh and os.path.exists(cache):
         os.remove(cache)
-    df = fetch(a.split, cache, a.project).dropna(subset=["thr"])
+    df = fetch(a.split, cache, a.project, a.by).dropna(subset=["thr"])
     if df.empty:
-        raise SystemExit(f"no {a.split} episodes with an ic_threshold yet")
+        raise SystemExit(f"no {a.split} episodes with {a.by} yet")
 
     cut = df.groupby("run").samples.transform("max") * a.from_frac
     df = df[df.samples >= cut].copy()
-    df["bin"] = pd.cut(df.thr, a.bins, include_lowest=True)
+    bins = a.bins
+    if a.by == "ic_band_frac" and bins == ap.get_default("bins"):
+        bins = [0.0, 0.05, 0.25, 0.5, 1.0]
+    df["bin"] = pd.cut(df.thr, bins, include_lowest=True)
 
     # seed is the unit: average within (mode, seed, bin) first, then across seeds
     per_seed = df.groupby(["mode", "seed", "bin"], observed=True).ret.mean().reset_index()

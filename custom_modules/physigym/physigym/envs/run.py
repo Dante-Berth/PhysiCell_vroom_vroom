@@ -252,6 +252,7 @@ def actor_process(
                     "train_test": train_test,
                     "type_mode": type_mode,
                     "ic_threshold": float(info.get("ic_threshold", float("nan"))),
+                    "ic_band_frac": float(info.get("ic_band_frac", float("nan"))),
                     # action-smoothness metrics from wrapper (0.0 if absent)
                     "action_step_delta_mean": float(
                         info.get("action_step_delta_mean", 0.0)
@@ -528,6 +529,7 @@ def _emit_episode_stats(stats_queue, i, info, ep_ret, local_step, begin_time):
         "train_test": train_test,
         "type_mode": type_mode,
         "ic_threshold": float(info.get("ic_threshold", float("nan"))),
+        "ic_band_frac": float(info.get("ic_band_frac", float("nan"))),
         "action_step_delta_mean": float(info.get("action_step_delta_mean", 0.0)),
         "action_step_delta_std": float(info.get("action_step_delta_std", 0.0)),
         "action_autocorr_lag1": float(info.get("action_autocorr_lag1", 0.0)),
@@ -668,6 +670,9 @@ def run_random_policy(d_arg):
                         f"charts/{split}_{typemode}_action_autocorr": a_autocorr,
                         f"charts/{split}_ic_threshold": float(
                             info.get("ic_threshold", float("nan"))
+                        ),
+                        f"charts/{split}_ic_band_frac": float(
+                            info.get("ic_band_frac", float("nan"))
                         ),
                     }
 
@@ -832,6 +837,9 @@ def run_heuristic_policy(d_arg):
                         f"charts/{split}_{typemode}_action_autocorr": a_autocorr,
                         f"charts/{split}_ic_threshold": float(
                             info.get("ic_threshold", float("nan"))
+                        ),
+                        f"charts/{split}_ic_band_frac": float(
+                            info.get("ic_band_frac", float("nan"))
                         ),
                     }
                     buf = return_buffers[split]
@@ -1205,6 +1213,9 @@ def run_async_sac(d_arg):
                 # per-episode IC threshold, to bin returns by compactness offline
                 log_dict[f"charts/{split}_ic_threshold"] = stat.get(
                     "ic_threshold", float("nan")
+                )
+                log_dict[f"charts/{split}_ic_band_frac"] = stat.get(
+                    "ic_band_frac", float("nan")
                 )
 
                 # ── Q-value calibration (test episodes only) ─────────

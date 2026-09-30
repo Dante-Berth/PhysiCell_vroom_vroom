@@ -425,6 +425,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
         self.mode = "train"
         self.type_mode = "init"
         self.ic_threshold = float("nan")
+        self.ic_band_frac = float("nan")
         self._test_mode_idx = 0
         self.frequence_episode_test = frequence_episode_test
 
@@ -523,7 +524,21 @@ class PhysiCellModelWrapper(gym.Wrapper):
             self.ic_threshold = float("nan")
 
         _, self.type_mode = generate_initial_condition(**gen_cfg)
+        self.ic_band_frac = self._band_fraction(csv_path)
         self.update_cell_path_cell_folder(csv_path)
+
+    # C13: half-max band edge of the x_min wall influx at D = 30, wall value 1
+    # (exploration/influx_bridge_check.py). Logged for every run, influx or not.
+    BAND_EDGE_UM = 17.5
+
+    def _band_fraction(self, csv_path):
+        """Fraction of the IC's tumour cells within BAND_EDGE_UM of the x_min wall."""
+        try:
+            df = pd.read_csv(csv_path)
+            x = df.loc[df["type"] == "tumor", "x"]
+            return float((x < self.BAND_EDGE_UM).mean()) if len(x) else float("nan")
+        except Exception:
+            return float("nan")
 
     def initial_condition(self, no_generation_cfg=None):
         """Replay mode: cycle through a fixed list of CSV files."""
@@ -537,6 +552,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
         self.current_csv_idx += 1
         self.type_mode = "replay"
         self.ic_threshold = float("nan")
+        self.ic_band_frac = self._band_fraction(csv_path)
         self.update_cell_path_cell_folder(csv_path)
 
     # ── Core gym interface ───────────────────────────────────────
@@ -624,6 +640,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
         info["train_test"] = self.mode
         info["type_mode"] = self.type_mode
         info["ic_threshold"] = self.ic_threshold
+        info["ic_band_frac"] = self.ic_band_frac
         info["step_episode"] = 0
 
         return obs, info
@@ -752,6 +769,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
                 "dose_spent": dose_spent,
                 "type_mode": self.type_mode,
                 "ic_threshold": self.ic_threshold,
+                "ic_band_frac": self.ic_band_frac,
                 "step_episode": self.env.unwrapped.step_episode,
                 "train_test": self.mode,
             }
