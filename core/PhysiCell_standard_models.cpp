@@ -611,6 +611,30 @@ void basic_volume_model( Cell* pCell, Phenotype& phenotype, double dt )
 	return; 
 }
 
+// Exact pre-filter for Cell::add_potentials, used by standard_update_cell_velocity.
+// add_potentials(other) changes nothing but the scratch vector Cell::displacement when
+// distance > R and distance >= S (R = sum of radii, S = sum of adhesion reaches):
+// temp_r = 0 * sqrt(rep_i*rep_j) = 0 and it returns before touching velocity,
+// simple_pressure or neighbors. d2 > L*L*(1+1e-12), L = max(R,S), guarantees that the
+// rounded sqrt(d2) is > L (margin >> 1 ulp), so skipped pairs are exactly the ones
+// with no effect and the result stays bit-identical. A non-finite or negative
+// repulsion product would make 0*sqrt(.) NaN, so such pairs are never skipped.
+// The caller restores `displacement` as if the last pair had been visited.
+static inline bool potentials_have_no_effect( const double* p, double my_r, double my_s,
+	double my_rep, const Cell* other )
+{
+	const double* q = other->position.data();
+	const double d0 = p[0] - q[0], d1 = p[1] - q[1], d2 = p[2] - q[2];
+	const double dist2 = d0*d0 + d1*d1 + d2*d2;
+	const double r_o = other->phenotype.geometry.radius;
+	const double R = my_r + r_o;
+	const double S = my_s + other->phenotype.mechanics.relative_maximum_adhesion_distance * r_o;
+	const double L = ( R > S ) ? R : S;
+	if( !( dist2 > L*L*(1.0 + 1e-12) ) ) { return false; }
+	const double rep = my_rep * other->phenotype.mechanics.cell_cell_repulsion_strength;
+	return rep >= 0.0 && rep <= 1.7976931348623157e308;
+}
+
 void standard_update_cell_velocity( Cell* pCell, Phenotype& phenotype, double dt)
 {
 	if( pCell->functions.add_cell_basement_membrane_interactions )
@@ -621,12 +645,27 @@ void standard_update_cell_velocity( Cell* pCell, Phenotype& phenotype, double dt
 	pCell->state.simple_pressure = 0.0; 
 	pCell->state.neighbors.clear(); // new 1.8.0
 	
+	// pre-filter state (see potentials_have_no_effect)
+	const double* my_p = pCell->position.data();
+	const double my_r = phenotype.geometry.radius;
+	const double my_s = phenotype.mechanics.relative_maximum_adhesion_distance * my_r;
+	const double my_rep = phenotype.mechanics.cell_cell_repulsion_strength;
+	Cell* skipped_last = NULL; // last visited pair, if it was skipped
+	auto visit = [&]( Cell* other )
+	{
+		if( other == pCell ) { return; } // add_potentials returns at once for self
+		if( potentials_have_no_effect( my_p, my_r, my_s, my_rep, other ) )
+		{ skipped_last = other; return; }
+		skipped_last = NULL;
+		pCell->add_potentials( other );
+	};
+
 	//First check the neighbors in my current voxel
 	std::vector<Cell*>::iterator neighbor;
 	std::vector<Cell*>::iterator end = pCell->get_container()->agent_grid[pCell->get_current_mechanics_voxel_index()].end();
 	for(neighbor = pCell->get_container()->agent_grid[pCell->get_current_mechanics_voxel_index()].begin(); neighbor != end; ++neighbor)
 	{
-		pCell->add_potentials(*neighbor);
+		visit(*neighbor);
 	}
 	std::vector<int>::iterator neighbor_voxel_index;
 	std::vector<int>::iterator neighbor_voxel_index_end = 
@@ -642,8 +681,14 @@ void standard_update_cell_velocity( Cell* pCell, Phenotype& phenotype, double dt
 		end = pCell->get_container()->agent_grid[*neighbor_voxel_index].end();
 		for(neighbor = pCell->get_container()->agent_grid[*neighbor_voxel_index].begin();neighbor != end; ++neighbor)
 		{
-			pCell->add_potentials(*neighbor);
+			visit(*neighbor);
 		}
+	}
+	// add_potentials always overwrites the scratch `displacement`; keep its final value
+	if( skipped_last != NULL )
+	{
+		for( int i = 0 ; i < 3 ; i++ )
+		{ pCell->displacement[i] = pCell->position[i] - skipped_last->position[i]; }
 	}
 
 	pCell->update_motility_vector(dt); 
@@ -1197,6 +1242,7 @@ void standard_cell_cell_interactions( Cell* pCell, Phenotype& phenotype, double 
 	bool attacked = false; 
 	bool phagocytosed = false; 
 	bool fused = false; 
+	int n_self = -1; // cell_definition_indices_by_name[pCell->type_name], looked up once
 	
 	for( int n=0; n < pCell->state.neighbors.size(); n++ )
 	{
@@ -1246,7 +1292,11 @@ void standard_cell_cell_interactions( Cell* pCell, Phenotype& phenotype, double 
 		{
 			// live phagocytosis
 			// assume you can only phagocytose one at a time for now 
-			probability = phenotype.cell_interactions.live_phagocytosis_rate(type_name) * dt; // s[type] * dt;  
+			// one name lookup per neighbour instead of three (the rate accessors each
+			// hash type_name); same unordered_map::operator[] semantics
+			const int n_target = cell_definition_indices_by_name[type_name];
+			if( n_self < 0 ) { n_self = cell_definition_indices_by_name[pCell->type_name]; }
+			probability = phenotype.cell_interactions.live_phagocytosis_rates[n_target] * dt; // s[type] * dt;  
 			if( UniformRandom() < probability && phagocytosed == false ) 
 			{
 				pCell->ingest_cell(pTarget);
@@ -1257,8 +1307,8 @@ void standard_cell_cell_interactions( Cell* pCell, Phenotype& phenotype, double 
 			// assume you can only attack one cell at a time 
 			// probability = phenotype.cell_interactions.attack_rate(type_name)*dt; // s[type] * dt;  
 
-			double attack_ij = phenotype.cell_interactions.attack_rate(type_name); 
-			double immunogenicity_ji = pTarget->phenotype.cell_interactions.immunogenicity(pCell->type_name); 
+			double attack_ij = phenotype.cell_interactions.attack_rates[n_target]; 
+			double immunogenicity_ji = pTarget->phenotype.cell_interactions.immunogenicities[n_self]; 
 
 			// probability of STARTING an attack 
 			probability = attack_ij * immunogenicity_ji * dt; 
@@ -1306,7 +1356,7 @@ void standard_cell_cell_interactions( Cell* pCell, Phenotype& phenotype, double 
 			
 			// fusion 
 			// assume you can only fuse once cell at a time 
-			probability = phenotype.cell_interactions.fusion_rate(type_name)*dt; // s[type] * dt;  
+			probability = phenotype.cell_interactions.fusion_rates[n_target]*dt; // s[type] * dt;  
 			if( UniformRandom() < probability && fused == false  ) 
 			{
 				pCell->fuse_cell(pTarget);
