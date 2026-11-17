@@ -57,6 +57,14 @@
 #include <immintrin.h>
 #endif
 
+namespace BioFVM {
+#ifdef __AVX2__
+// defined next to the 2D LOD solver; also used for the 3D x-sweep
+static void lod2d_x_block_fused( double* plane, unsigned int nr, unsigned int nx, unsigned int ns,
+	unsigned int s, double c1, const double* dxs, const double* cxs, double* __restrict__ buf,
+	const double* zrow, double* sink );
+#endif
+}
 
 namespace BioFVM{
 
@@ -259,118 +267,277 @@ void diffusion_decay_solver__constant_coefficients_LOD_3D( Microenvironment& M, 
 	const unsigned int nd3 = diff_subs3.size();   // number of diffusing substrates
 	const unsigned int nn3 = nodiff_subs3.size();
 
-	// scalar decay for zero-diffusion substrates — one parallel sweep over all voxels
-	if( nn3 > 0 )
+	// Vectorized 3D path (2026-11): same per-element arithmetic and order as the
+	// line-by-line loops below (kept as the fallback), so the field is bit-identical.
+	//  - x: rows (j,k) are consecutive at stride nx, so blocks of 32 rows go through the
+	//    fused transpose+Thomas kernel of the 2D solver.
+	//  - y and z: lines are independent across contiguous x, so each step of the chain is
+	//    one SIMD op over a 64-voxel x-block (16 AVX2 chains) instead of ~4 scalar chains.
+	//  - D=0 decay: substrate-outer, contiguous.
+	// 63x63x48, 5 substrates, one P-core: see exploration/perf_bench/REPORT.md.
+	bool fast3 = ( ijump == 1 && jjump == (int)nx && kjump == (int)(nx*ny) && nx >= 2 );
+	static const bool lod3_scalar = []{
+		const char* e = std::getenv( "BIOFVM_LOD3D_SCALAR" ); // 1 = old loops (A/B testing)
+		return e != nullptr && e[0] == '1';
+	}();
+	if( lod3_scalar ) { fast3 = false; }
+	if( fast3 )
 	{
-		#pragma omp parallel for
-		for( unsigned int v = 0; v < nv; v++ )
-			for( unsigned int si = 0; si < nn3; si++ )
+		if( nn3 > 0 )
+		{
+			#pragma omp parallel for
+			for( unsigned int v0=0; v0<nv; v0+=4096 )
 			{
-				const unsigned int s = nodiff_subs3[si];
-				soa[s*nv + v] *= decay_factor3[s];
+				const unsigned int v1 = ( v0 + 4096 < nv ) ? v0 + 4096 : nv;
+				for( unsigned int si=0; si<nn3; si++ )
+				{
+					const unsigned int s = nodiff_subs3[si];
+					const double f = decay_factor3[s];
+					double* __restrict__ p = soa + (size_t)s*nv;
+					#pragma omp simd
+					for( unsigned int v=v0; v<v1; v++ ) p[v] *= f;
+				}
 			}
-	}
+		}
 
-	// --- x-diffusion (diffusing substrates only, single parallel region, row-outer) ---
-	M.apply_dirichlet_conditions();
-	#pragma omp parallel for collapse(2)
-	for( unsigned int k = 0; k < nz; k++ )
+		// --- x-diffusion ---
+		M.apply_dirichlet_conditions();
+		{
+			const unsigned int XR = 32;
+			const unsigned int n_rows = ny*nz;
+			const unsigned int n_rblocks = ( n_rows + XR - 1 ) / XR;
+			#pragma omp parallel
+			{
+				static thread_local std::vector<double> buf3, zrow3, sink3;
+				if( buf3.size() < (size_t)nx*XR ) { buf3.resize( (size_t)nx*XR ); }
+				if( zrow3.size() < nx ) { zrow3.assign( nx, 0.0 ); sink3.resize( nx ); }
+				#pragma omp for schedule(static)
+				for( unsigned int t=0; t < n_rblocks*nd3; t++ )
+				{
+					const unsigned int rb = t / nd3;
+					const unsigned int s = diff_subs3[ t % nd3 ];
+					const unsigned int r_lo = rb * XR;
+					const unsigned int nr = ( r_lo + XR < n_rows ) ? XR : n_rows - r_lo;
+					double* plane = soa + (size_t)s*nv + (size_t)r_lo*nx;
+#ifdef __AVX2__
+					lod2d_x_block_fused( plane, nr, nx, ns, s, c1[s], dx, cxf, buf3.data(), zrow3.data(), sink3.data() );
+#else
+					for( unsigned int r=0; r<nr; r++ )
+					{
+						double* __restrict__ row = plane + (size_t)r*nx;
+						row[0] /= dx[s];
+						for( unsigned int i=1; i<nx; i++ ) { row[i] += c1[s]*row[i-1]; row[i] /= dx[i*ns+s]; }
+						for( int i=(int)nx-2; i>=0; i-- ) { row[i] -= cxf[i*ns+s]*row[i+1]; }
+					}
+#endif
+				}
+			}
+		}
+
+		// --- y- and z-diffusion: same kernel, line stride jjump (y) or kjump (z) ---
+		const unsigned int BW = 64;
+		const unsigned int n_iblocks = ( nx + BW - 1 ) / BW;
+		for( int axis = 1; axis <= 2; axis++ )
+		{
+			M.apply_dirichlet_conditions();
+			const unsigned int nl   = ( axis == 1 ) ? ny : nz;            // chain length
+			const unsigned int nout = ( axis == 1 ) ? nz : ny;            // other axis
+			const size_t lstride    = ( axis == 1 ) ? (size_t)jjump : (size_t)kjump;
+			const size_t ostride    = ( axis == 1 ) ? (size_t)kjump : (size_t)jjump;
+			const double* __restrict__ dd = ( axis == 1 ) ? dy : dz;
+			const double* __restrict__ cc = ( axis == 1 ) ? cyf : czf;
+			const unsigned int n_tasks = nout * n_iblocks * nd3;
+			#pragma omp parallel for schedule(static)
+			for( unsigned int t=0; t < n_tasks; t++ )
+			{
+				const unsigned int s  = diff_subs3[ t % nd3 ];
+				const unsigned int ib = ( t / nd3 ) % n_iblocks;
+				const unsigned int o  = t / ( nd3 * n_iblocks );
+				const unsigned int i_lo = ib * BW;
+				const unsigned int bw = ( i_lo + BW < nx ) ? BW : nx - i_lo;
+				const double c1s = c1[s];
+				double* __restrict__ col = soa + (size_t)s*nv + (size_t)o*ostride + i_lo;
+#ifdef __AVX2__
+				// Explicit AVX2 with a masked tail. A compiler-generated scalar tail is not
+				// safe here: with the Makefile's -mfpmath=both GCC put the tail division on
+				// the x87 unit (80-bit, then rounded to double), which is 1 ulp off now and
+				// then. The masked lanes read 0 and are never stored.
+				const unsigned int nfull = bw & ~3u;
+				const __m256i tmask = _mm256_cmpgt_epi64( _mm256_set1_epi64x( (long long)( bw - nfull ) ),
+					_mm256_set_epi64x( 3, 2, 1, 0 ) );
+				const __m256d vc1 = _mm256_set1_pd( c1s );
+				{
+					const __m256d d0 = _mm256_set1_pd( dd[s] );
+					for( unsigned int b=0; b<nfull; b+=4 )
+					{ _mm256_storeu_pd( col+b, _mm256_div_pd( _mm256_loadu_pd( col+b ), d0 ) ); }
+					if( nfull < bw )
+					{ _mm256_maskstore_pd( col+nfull, tmask, _mm256_div_pd( _mm256_maskload_pd( col+nfull, tmask ), d0 ) ); }
+				}
+				for( unsigned int l=1; l<nl; l++ )
+				{
+					const __m256d d = _mm256_set1_pd( dd[l*ns+s] );
+					double* __restrict__ cur = col + (size_t)l*lstride;
+					const double* __restrict__ prv = cur - lstride;
+					for( unsigned int b=0; b<nfull; b+=4 )
+					{ _mm256_storeu_pd( cur+b, _mm256_div_pd( _mm256_add_pd( _mm256_loadu_pd( cur+b ),
+						_mm256_mul_pd( vc1, _mm256_loadu_pd( prv+b ) ) ), d ) ); }
+					if( nfull < bw )
+					{ _mm256_maskstore_pd( cur+nfull, tmask, _mm256_div_pd( _mm256_add_pd( _mm256_maskload_pd( cur+nfull, tmask ),
+						_mm256_mul_pd( vc1, _mm256_maskload_pd( prv+nfull, tmask ) ) ), d ) ); }
+				}
+				for( int l=(int)nl-2; l>=0; l-- )
+				{
+					const __m256d c = _mm256_set1_pd( cc[l*ns+s] );
+					double* __restrict__ cur = col + (size_t)l*lstride;
+					const double* __restrict__ nxt = cur + lstride;
+					for( unsigned int b=0; b<nfull; b+=4 )
+					{ _mm256_storeu_pd( cur+b, _mm256_sub_pd( _mm256_loadu_pd( cur+b ), _mm256_mul_pd( c, _mm256_loadu_pd( nxt+b ) ) ) ); }
+					if( nfull < bw )
+					{ _mm256_maskstore_pd( cur+nfull, tmask, _mm256_sub_pd( _mm256_maskload_pd( cur+nfull, tmask ),
+						_mm256_mul_pd( c, _mm256_maskload_pd( nxt+nfull, tmask ) ) ) ); }
+				}
+#else
+				{
+					const double d0 = dd[s];
+					#pragma omp simd
+					for( unsigned int b=0; b<bw; b++ ) col[b] /= d0;
+				}
+				for( unsigned int l=1; l<nl; l++ )
+				{
+					const double d = dd[l*ns+s];
+					double* __restrict__ cur = col + (size_t)l*lstride;
+					const double* __restrict__ prv = cur - lstride;
+					#pragma omp simd
+					for( unsigned int b=0; b<bw; b++ ) { cur[b] += c1s*prv[b]; cur[b] /= d; }
+				}
+				for( int l=(int)nl-2; l>=0; l-- )
+				{
+					const double c = cc[l*ns+s];
+					double* __restrict__ cur = col + (size_t)l*lstride;
+					const double* __restrict__ nxt = cur + lstride;
+					#pragma omp simd
+					for( unsigned int b=0; b<bw; b++ ) cur[b] -= c*nxt[b];
+				}
+#endif
+			}
+		}
+	}
+	else
 	{
+		// scalar decay for zero-diffusion substrates — one parallel sweep over all voxels
+		if( nn3 > 0 )
+		{
+			#pragma omp parallel for
+			for( unsigned int v = 0; v < nv; v++ )
+				for( unsigned int si = 0; si < nn3; si++ )
+				{
+					const unsigned int s = nodiff_subs3[si];
+					soa[s*nv + v] *= decay_factor3[s];
+				}
+		}
+
+		// --- x-diffusion (diffusing substrates only, single parallel region, row-outer) ---
+		M.apply_dirichlet_conditions();
+		#pragma omp parallel for collapse(2)
+		for( unsigned int k = 0; k < nz; k++ )
+		{
+			for( unsigned int j = 0; j < ny; j++ )
+			{
+				const int n0 = M.voxel_index(0,j,k);
+				for( unsigned int si = 0; si < nd3; si++ )
+				{
+					const unsigned int s = diff_subs3[si];
+					soa[s*nv+n0] /= dx[s];  // dx[0*ns+s] == dx[s]
+				}
+				for( unsigned int i = 1; i < nx; i++ )
+				{
+					const int n=n0+i*ijump, nm=n-ijump;
+					for( unsigned int si = 0; si < nd3; si++ )
+					{
+						const unsigned int s = diff_subs3[si];
+						soa[s*nv+n] += c1[s]*soa[s*nv+nm]; soa[s*nv+n] /= dx[i*ns+s];
+					}
+				}
+				for( int i=(int)nx-2; i>=0; i-- )
+				{
+					const int n=n0+i*ijump, np=n+ijump;
+					for( unsigned int si = 0; si < nd3; si++ )
+					{
+						const unsigned int s = diff_subs3[si];
+						soa[s*nv+n] -= cxf[i*ns+s]*soa[s*nv+np];
+					}
+				}
+			}
+		}
+
+		// --- y-diffusion ---
+		M.apply_dirichlet_conditions();
+		#pragma omp parallel for collapse(2)
+		for( unsigned int k = 0; k < nz; k++ )
+		{
+			for( unsigned int i = 0; i < nx; i++ )
+			{
+				const int n0 = M.voxel_index(i,0,k);
+				for( unsigned int si = 0; si < nd3; si++ )
+				{
+					const unsigned int s = diff_subs3[si];
+					soa[s*nv+n0] /= dy[s];
+				}
+				for( unsigned int j = 1; j < ny; j++ )
+				{
+					const int n=n0+j*jjump, nm=n-jjump;
+					for( unsigned int si = 0; si < nd3; si++ )
+					{
+						const unsigned int s = diff_subs3[si];
+						soa[s*nv+n] += c1[s]*soa[s*nv+nm]; soa[s*nv+n] /= dy[j*ns+s];
+					}
+				}
+				for( int j=(int)ny-2; j>=0; j-- )
+				{
+					const int n=n0+j*jjump, np=n+jjump;
+					for( unsigned int si = 0; si < nd3; si++ )
+					{
+						const unsigned int s = diff_subs3[si];
+						soa[s*nv+n] -= cyf[j*ns+s]*soa[s*nv+np];
+					}
+				}
+			}
+		}
+
+		// --- z-diffusion ---
+		M.apply_dirichlet_conditions();
+		#pragma omp parallel for collapse(2)
 		for( unsigned int j = 0; j < ny; j++ )
 		{
-			const int n0 = M.voxel_index(0,j,k);
-			for( unsigned int si = 0; si < nd3; si++ )
+			for( unsigned int i = 0; i < nx; i++ )
 			{
-				const unsigned int s = diff_subs3[si];
-				soa[s*nv+n0] /= dx[s];  // dx[0*ns+s] == dx[s]
-			}
-			for( unsigned int i = 1; i < nx; i++ )
-			{
-				const int n=n0+i*ijump, nm=n-ijump;
+				const int n0 = M.voxel_index(i,j,0);
 				for( unsigned int si = 0; si < nd3; si++ )
 				{
 					const unsigned int s = diff_subs3[si];
-					soa[s*nv+n] += c1[s]*soa[s*nv+nm]; soa[s*nv+n] /= dx[i*ns+s];
+					soa[s*nv+n0] /= dz[s];
 				}
-			}
-			for( int i=(int)nx-2; i>=0; i-- )
-			{
-				const int n=n0+i*ijump, np=n+ijump;
-				for( unsigned int si = 0; si < nd3; si++ )
+				for( unsigned int k = 1; k < nz; k++ )
 				{
-					const unsigned int s = diff_subs3[si];
-					soa[s*nv+n] -= cxf[i*ns+s]*soa[s*nv+np];
+					const int n=n0+k*kjump, nm=n-kjump;
+					for( unsigned int si = 0; si < nd3; si++ )
+					{
+						const unsigned int s = diff_subs3[si];
+						soa[s*nv+n] += c1[s]*soa[s*nv+nm]; soa[s*nv+n] /= dz[k*ns+s];
+					}
+				}
+				for( int k=(int)nz-2; k>=0; k-- )
+				{
+					const int n=n0+k*kjump, np=n+kjump;
+					for( unsigned int si = 0; si < nd3; si++ )
+					{
+						const unsigned int s = diff_subs3[si];
+						soa[s*nv+n] -= czf[k*ns+s]*soa[s*nv+np];
+					}
 				}
 			}
 		}
-	}
 
-	// --- y-diffusion ---
-	M.apply_dirichlet_conditions();
-	#pragma omp parallel for collapse(2)
-	for( unsigned int k = 0; k < nz; k++ )
-	{
-		for( unsigned int i = 0; i < nx; i++ )
-		{
-			const int n0 = M.voxel_index(i,0,k);
-			for( unsigned int si = 0; si < nd3; si++ )
-			{
-				const unsigned int s = diff_subs3[si];
-				soa[s*nv+n0] /= dy[s];
-			}
-			for( unsigned int j = 1; j < ny; j++ )
-			{
-				const int n=n0+j*jjump, nm=n-jjump;
-				for( unsigned int si = 0; si < nd3; si++ )
-				{
-					const unsigned int s = diff_subs3[si];
-					soa[s*nv+n] += c1[s]*soa[s*nv+nm]; soa[s*nv+n] /= dy[j*ns+s];
-				}
-			}
-			for( int j=(int)ny-2; j>=0; j-- )
-			{
-				const int n=n0+j*jjump, np=n+jjump;
-				for( unsigned int si = 0; si < nd3; si++ )
-				{
-					const unsigned int s = diff_subs3[si];
-					soa[s*nv+n] -= cyf[j*ns+s]*soa[s*nv+np];
-				}
-			}
-		}
-	}
-
-	// --- z-diffusion ---
-	M.apply_dirichlet_conditions();
-	#pragma omp parallel for collapse(2)
-	for( unsigned int j = 0; j < ny; j++ )
-	{
-		for( unsigned int i = 0; i < nx; i++ )
-		{
-			const int n0 = M.voxel_index(i,j,0);
-			for( unsigned int si = 0; si < nd3; si++ )
-			{
-				const unsigned int s = diff_subs3[si];
-				soa[s*nv+n0] /= dz[s];
-			}
-			for( unsigned int k = 1; k < nz; k++ )
-			{
-				const int n=n0+k*kjump, nm=n-kjump;
-				for( unsigned int si = 0; si < nd3; si++ )
-				{
-					const unsigned int s = diff_subs3[si];
-					soa[s*nv+n] += c1[s]*soa[s*nv+nm]; soa[s*nv+n] /= dz[k*ns+s];
-				}
-			}
-			for( int k=(int)nz-2; k>=0; k-- )
-			{
-				const int n=n0+k*kjump, np=n+kjump;
-				for( unsigned int si = 0; si < nd3; si++ )
-				{
-					const unsigned int s = diff_subs3[si];
-					soa[s*nv+n] -= czf[k*ns+s]*soa[s*nv+np];
-				}
-			}
-		}
 	}
 
 	M.apply_dirichlet_conditions();
