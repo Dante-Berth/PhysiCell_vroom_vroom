@@ -104,6 +104,7 @@ setup(
                  if os.environ.get("PHYSIGYM_BIOFVM_BASELINE") == "1"
                  else "../../BioFVM/BioFVM_solvers.cpp"),
                 "../../BioFVM/BioFVM_utilities.cpp",
+                "../../BioFVM/BioFVM_diffusion_spectral.cpp",  # opt-in exact DCT diffusion step (BIOFVM_SOLVER=spectral)
                 "../../BioFVM/BioFVM_vector.cpp",
                 _CU_AS_CPP,  # CPU-fallback backend (no nvcc): defines gpu_backend_is_cuda()
                 "../../BioFVM/pugixml.cpp",

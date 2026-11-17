@@ -49,6 +49,7 @@
 #include "BioFVM_microenvironment.h"
 #include "BioFVM_solvers.h"
 #include "BioFVM_diffusion_cuda.h"
+#include "BioFVM_diffusion_spectral.h"
 #include "BioFVM_vector.h"
 #include <cmath>
 #include <cstdlib>
@@ -1363,6 +1364,9 @@ void initialize_microenvironment( void )
 	if( default_microenvironment_options.simulate_2D == true )
 	{
 		microenvironment.diffusion_decay_solver = diffusion_decay_solver__constant_coefficients_LOD_2D; 
+		// opt-in exact spectral step: BIOFVM_SOLVER=spectral (default stays LOD)
+		if( spectral_solver_requested() )
+		{ microenvironment.diffusion_decay_solver = diffusion_decay_solver__constant_coefficients_spectral_2D; }
 	}
 	else
 	{
