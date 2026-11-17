@@ -171,3 +171,8 @@ Hardware note (i7-13800H): CPUs 0-11 are P-cores (5.0-5.2 GHz), 12-19 E-cores (4
 
 Why not switch to another C++ code: at 63x63 the remaining diffusion cost is ~5 us per substrate per step; a rough floor (L1-resident, FMA/div throughput) is ~2 us. BioFVM-B's gain comes from the same idea used here (vectorize across independent lines, contiguous field), aimed at large multi-node grids. Spectral/FFT is slower per step at this size (5b), GPU loses on small grids. Larger multipliers left: dt_diffusion (5d: 2.2x at 2x error), parallel envs on P-cores.
 Note: the Python extension must be rebuilt to pick these up (`pip3 install --force-reinstall custom_modules/extending`).
+
+## 12. Second pass, BioFVM + PhysiCell + 3D (2026-11-17), MEASURED, bit-identical
+Full write-up: `exploration/perf_bench/REPORT.md`. physigym 1.25x per gym step (disc 71.6 -> 57.0 ms, influx 80.4 -> 64.3 ms, 10/10 episodes identical at every step); classic 2D 1.29-1.31x; 3D 63x63x48 2.7x (1 thread) / 2.3x (6 threads).
+Techniques: const& instead of by-value vectors/strings in hot calls; exact no-effect pre-filter before add_potentials; x-sweep transposes fused into the Thomas passes (the chain was latency-bound on the store->reload, not on the divider); LOD_3D vectorized over contiguous x with masked AVX tails.
+Pitfalls: GCC contracts a+=c*b to FMA even with -std=c++11; -mfpmath=both puts some scalar ops on x87 (80-bit, 1-ulp flips that depend on register allocation) -> compiler-generated scalar tails broke bit-identity once, PGO breaks it. Exact FMA division and a gradient pointer cache gave nothing.
