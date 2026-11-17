@@ -710,10 +710,10 @@ class Cell_Interactions
 	void sync_to_cell_definitions(); // done 
 	
 	// ease of access 
-	double& live_phagocytosis_rate( std::string type_name ); // done 
-	double& attack_rate( std::string type_name ); // done 
-	double& fusion_rate( std::string type_name ); // done 
-	double& immunogenicity( std::string type_name ); // done 
+	double& live_phagocytosis_rate( const std::string& type_name ); // done 
+	double& attack_rate( const std::string& type_name ); // done 
+	double& fusion_rate( const std::string& type_name ); // done 
+	double& immunogenicity( const std::string& type_name ); // done 
 	
 	// automated cell phagocytosis, attack, and fusion 
 //	void perform_interactions( Cell* pCell, Phenotype& phenotype, double dt ); 

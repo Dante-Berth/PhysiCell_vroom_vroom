@@ -1303,7 +1303,7 @@ void Cell_Interactions::sync_to_cell_definitions()
 }
 
 // ease of access 
-double& Cell_Interactions::live_phagocytosis_rate( std::string type_name )
+double& Cell_Interactions::live_phagocytosis_rate( const std::string& type_name )
 {
 	extern std::unordered_map<std::string,int> cell_definition_indices_by_name; 
 	int n = cell_definition_indices_by_name[type_name]; 
@@ -1311,21 +1311,21 @@ double& Cell_Interactions::live_phagocytosis_rate( std::string type_name )
 	return live_phagocytosis_rates[n]; 
 }
 
-double& Cell_Interactions::attack_rate( std::string type_name ) 
+double& Cell_Interactions::attack_rate( const std::string& type_name ) 
 {
 	extern std::unordered_map<std::string,int> cell_definition_indices_by_name; 
 	int n = cell_definition_indices_by_name[type_name]; 
 	return attack_rates[n]; 
 }
 
-double& Cell_Interactions::fusion_rate( std::string type_name )
+double& Cell_Interactions::fusion_rate( const std::string& type_name )
 {
 	extern std::unordered_map<std::string,int> cell_definition_indices_by_name; 
 	int n = cell_definition_indices_by_name[type_name]; 
 	return fusion_rates[n]; 
 }
 
-double& Cell_Interactions::immunogenicity( std::string type_name )
+double& Cell_Interactions::immunogenicity( const std::string& type_name )
 {
 	extern std::unordered_map<std::string,int> cell_definition_indices_by_name; 
 	int n = cell_definition_indices_by_name[type_name]; 

@@ -1202,7 +1202,7 @@ void standard_cell_cell_interactions( Cell* pCell, Phenotype& phenotype, double 
 	{
 		pTarget = pCell->state.neighbors[n]; 
 		type = pTarget->type; 
-		type_name = pTarget->type_name; 
+		const std::string& type_name = pTarget->type_name; // reference: was a string copy per neighbour
 		
 		if( pTarget->phenotype.volume.total < 1e-15 )
 		{ break; } 
