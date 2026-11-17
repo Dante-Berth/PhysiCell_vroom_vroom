@@ -278,6 +278,7 @@ class FeatureExtractor(nn.Module):
 
         self.is_graph = cfg["is_graph"]
         self.is_image = False
+        self.standardise = False
         self.is_tranformer_node = (
             True if "transformer" in cfg["observation_mode"] else False
         )
@@ -327,6 +328,11 @@ class FeatureExtractor(nn.Module):
             else:
                 self.feature_extractor = nn.Identity()
                 self.feature_size = int(np.prod(obs_shape))
+                if cfg.get("standardise_obs", False):
+                    # identity until run.py fits them on the warm-up data
+                    self.standardise = True
+                    self.register_buffer("obs_mean", torch.zeros(self.feature_size))
+                    self.register_buffer("obs_std", torch.ones(self.feature_size))
 
     def _get_feature_size(self, obs_shape):
         """Pass a dummy tensor through CNN to compute feature size dynamically."""
@@ -341,7 +347,13 @@ class FeatureExtractor(nn.Module):
             x = x.view(x.size(0), -1)  # Flatten
         elif self.is_graph:
             x = self.feature_extractor(x)
+        elif self.standardise:
+            x = torch.clamp((x - self.obs_mean) / self.obs_std, -10.0, 10.0)
         return x
+
+    def set_obs_stats(self, mean, std):
+        self.obs_mean.copy_(mean)
+        self.obs_std.copy_(std)
 
 
 class QNetwork(nn.Module):

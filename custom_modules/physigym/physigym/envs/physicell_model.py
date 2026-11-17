@@ -29,6 +29,7 @@ from physigym.envs.physicell_core import CorePhysiCellEnv
 import skimage as ski
 from tysserand import tysserand as ty
 from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
 import cv2
 from numpy.fft import fft2, fftshift
 from scipy.special import expit
@@ -89,7 +90,13 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
             self.observation_mode = observation_mode + str(
                 f"_{img_mc_grid_size_x}_{img_mc_grid_size_y}"
             )
-        self.k = k
+        # k is the number of cluster slots per cell type (k_max when adaptive_k is on).
+        # The environment variables let a sweep change it without editing run.py.
+        self.k = int(os.environ.get("PHYSIGYM_K", k))
+        self.adaptive_k = os.environ.get("PHYSIGYM_ADAPTIVE_K", "0") == "1"
+        self.silhouette_threshold = float(
+            os.environ.get("PHYSIGYM_SILHOUETTE_THRESHOLD", "0.6")
+        )
         self.action_mode = action_mode
 
         # call super class init
@@ -898,6 +905,34 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
 
         return features
 
+    def _cluster_points(self, coords, k_max):
+        """
+        Cluster 2-D points and return (labels, centers).
+
+        Fixed k: min(k_max, n) clusters, as before.
+        Adaptive k: try k = 2..min(k_max, n - 1) and keep the k with the best silhouette
+        score. If that score is below self.silhouette_threshold the points are described
+        by one cluster. The observation size stays 6 * k_max per type, and the unused
+        slots keep presence = 0.
+        """
+        n = len(coords)
+        if not self.adaptive_k or k_max < 2 or n < 3:
+            kmeans = KMeans(n_clusters=min(k_max, n), random_state=42, n_init=1)
+            return kmeans.fit_predict(coords), kmeans.cluster_centers_
+
+        best_score, best = -1.0, None
+        for k in range(2, min(k_max, n - 1) + 1):
+            kmeans = KMeans(n_clusters=k, random_state=42, n_init=1)
+            labels = kmeans.fit_predict(coords)
+            if len(np.unique(labels)) < 2:
+                continue
+            score = silhouette_score(coords, labels)
+            if score > best_score:
+                best_score, best = score, (labels, kmeans.cluster_centers_)
+        if best is None or best_score < self.silhouette_threshold:
+            return np.zeros(n, dtype=int), coords.mean(axis=0, keepdims=True)
+        return best
+
     def get_spatial_features(self):
         """
         Extracts spatial features using K-Means clustering.
@@ -928,10 +963,8 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
             y = (df_type["y"].to_numpy() - self.y_min) / self.height
             coords = np.column_stack((x, y))
 
-            actual_k = min(k_clusters, n_cells)
-            kmeans = KMeans(n_clusters=actual_k, random_state=42, n_init=1)
-            labels = kmeans.fit_predict(coords)
-            centers = kmeans.cluster_centers_
+            labels, centers = self._cluster_points(coords, k_clusters)
+            actual_k = len(centers)
 
             cluster_stats = []
             for c in range(actual_k):
@@ -1022,10 +1055,8 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
             y = (df_group["y"].to_numpy() - self.y_min) / self.height
             coords = np.column_stack((x, y))
 
-            actual_k = min(k_clusters, n_cells)
-            kmeans = KMeans(n_clusters=actual_k, random_state=42, n_init=1)
-            labels = kmeans.fit_predict(coords)
-            centers = kmeans.cluster_centers_
+            labels, centers = self._cluster_points(coords, k_clusters)
+            actual_k = len(centers)
 
             cluster_stats = []
             for c in range(actual_k):

@@ -85,6 +85,7 @@ def actor_process(
         "action_space_low": envs.action_space.low,
         "observation_space_dtype": envs.observation_space.dtype,
         "is_graph": is_graph,
+        "standardise_obs": bool(d_arg["rl"].get("standardise_obs", False)),
     }
 
     env_info_queue.put(d_arg_env)
@@ -281,9 +282,14 @@ def actor_process(
                 episode_returns[i] = 0.0
 
             if info["train_test"] == "train":
-                batch_samples.append(
-                    (o, actions[i], float(rewards[i]), no, bool(dones[i]))
+                d_buf, no_buf = _bootstrap_fix(
+                    dones[i],
+                    info,
+                    no,
+                    d_arg["rl"].get("bootstrap_truncation", False),
+                    conv=lambda x: x.copy() if isinstance(x, np.ndarray) else x,
                 )
+                batch_samples.append((o, actions[i], float(rewards[i]), no_buf, d_buf))
 
         if batch_samples:
             try:
@@ -346,6 +352,7 @@ def actor_process_async(
         "action_space_low": envs.action_space.low,
         "observation_space_dtype": envs.observation_space.dtype,
         "is_graph": is_graph,
+        "standardise_obs": bool(d_arg["rl"].get("standardise_obs", False)),
     }
     env_info_queue.put(d_arg_env)
 
@@ -458,8 +465,15 @@ def actor_process_async(
                 no = _obs_single(step_obs)
 
                 if info.get("train_test", "train") == "train":
+                    d_buf, no_buf = _bootstrap_fix(
+                        done,
+                        info,
+                        no,
+                        d_arg["rl"].get("bootstrap_truncation", False),
+                        conv=_obs_single,
+                    )
                     batch_samples.append(
-                        (o, block_action[i], float(block_reward[i]), no, bool(done))
+                        (o, block_action[i], float(block_reward[i]), no_buf, d_buf)
                     )
 
                 local_step[0] += 1
@@ -514,6 +528,22 @@ def actor_process_async(
         envs.close()
     except Exception:
         pass
+
+
+def _bootstrap_fix(done, info, no, enabled, conv=lambda x: x):
+    """What to store as (done, next_obs) for one finished block.
+
+    The SB3 worker reports done = terminated or truncated, and puts the
+    observation before the auto-reset in info["terminal_observation"]. A
+    time-limit truncation (info["TimeLimit.truncated"]) is not a terminal
+    state, so with `enabled` the target keeps its bootstrap term and uses the
+    true last observation. Anything else is stored exactly as before.
+    """
+    if enabled and done and info.get("TimeLimit.truncated", False):
+        term = info.get("terminal_observation", None)
+        if term is not None:
+            return False, conv(term)
+    return bool(done), no
 
 
 def _emit_episode_stats(stats_queue, i, info, ep_ret, local_step, begin_time):
@@ -926,6 +956,7 @@ def run_async_sac(d_arg):
         batch_size=d_arg["rl"]["batch_size"],
         state_type=d_arg_env["observation_space_dtype"],
         is_graph=d_arg_env["is_graph"],
+        store_on_gpu=d_arg["rl"].get("rb_on_gpu", False),
     )
 
     actor = Actor(d_arg_env, d_arg["neural_architecture_image"]).to(device)
@@ -962,8 +993,13 @@ def run_async_sac(d_arg):
 
     if d_arg["rl"]["autotune"]:
         target_entropy = -float(np.prod(d_arg_env["action_space_shape"]))
-        log_alpha = torch.zeros(1, requires_grad=True, device=device)
-        alpha_optim = optim.Adam([log_alpha], lr=d_arg["rl"]["q_lr"])
+        log_alpha = torch.full(
+            (1,),
+            float(np.log(d_arg["rl"].get("alpha_init", 1.0))),
+            requires_grad=True,
+            device=device,
+        )
+        alpha_optim = optim.Adam([log_alpha], lr=3e-4)
         alpha = log_alpha.exp().item()
     else:
         alpha = float(d_arg["rl"]["alpha"])
@@ -1138,6 +1174,7 @@ def run_async_sac(d_arg):
         # landing exactly on one — the batched inner loop advances grad_steps
         # in chunks and would otherwise skip over exact multiples.
         _last_ckpt_step = resume_grad_steps
+        _obs_stats_done = False
 
         while drained < total_timesteps:
             pbar.update(drained - pbar.n)
@@ -1196,27 +1233,11 @@ def run_async_sac(d_arg):
                 buf = return_buffers[split]
                 if len(buf) >= 5:
                     log_dict[f"charts/{split}_return_mean"] = np.mean(buf)
-                    log_dict[f"charts/{split}_return_std"] = np.std(buf)
 
                 # Raw episode return (optional, for reference)
                 log_dict[f"charts/{split}_return_raw"] = ep_return
 
-                # Supporting metrics
-                log_dict[f"charts/{split}_episode_length"] = (
-                    ep_length  # how many steps per episode
-                )
 
-                # Action smoothness metrics
-                log_dict[f"charts/{split}_action_delta_mean"] = a_delta_mean
-                log_dict[f"charts/{split}_action_delta_std"] = a_delta_std
-                log_dict[f"charts/{split}_action_autocorr_lag1"] = a_autocorr
-                # per-episode IC threshold, to bin returns by compactness offline
-                log_dict[f"charts/{split}_ic_threshold"] = stat.get(
-                    "ic_threshold", float("nan")
-                )
-                log_dict[f"charts/{split}_ic_band_frac"] = stat.get(
-                    "ic_band_frac", float("nan")
-                )
 
                 # ── Q-value calibration (test episodes only) ─────────
                 q_calib = stat.get("q_calibration_data", None)
@@ -1263,11 +1284,6 @@ def run_async_sac(d_arg):
                         np.mean(q_errors)
                     )  # + = overestimate
                     log_dict["charts/test_q_mae"] = float(np.mean(np.abs(q_errors)))
-                    log_dict["charts/test_q_corr"] = (
-                        float(np.corrcoef(mc_returns, mc_returns + q_errors)[0, 1])
-                        if T > 1
-                        else 0.0
-                    )
 
                 if d_arg["simulation"]["wandb_track"]:
                     run.log(log_dict, step=drained)
@@ -1281,6 +1297,40 @@ def run_async_sac(d_arg):
             if drained < max(learning_starts, batch_size):
                 time.sleep(0.01)
                 continue
+
+            # ── Vector inputs: print their scale once, fit the standardisation ──
+            # The table is printed whether or not --standardise_obs is set, so a
+            # baseline run also shows the scale of every input feature. The
+            # statistics come from the warm-up transitions already in the
+            # buffer. They live in buffers of the encoders, so the actor copy
+            # receives them through the usual state_dict push.
+            if (
+                not _obs_stats_done
+                and not rb.is_image
+                and not d_arg_env["is_graph"]
+            ):
+                with drain_lock:
+                    _n = rb.size
+                    _s = torch.as_tensor(rb.state[:_n]).cpu().float()
+                _mean = _s.mean(0)
+                _std = _s.std(0)
+                _lo = _s.min(0).values
+                _hi = _s.max(0).values
+                print(f"[obs_stats] {_n} warm-up transitions, {_s.shape[1]} features")
+                print("[obs_stats] idx      mean       std       min       max")
+                for _j in range(_s.shape[1]):
+                    print(
+                        f"[obs_stats] {_j:3d} {_mean[_j]:9.3g} {_std[_j]:9.3g} "
+                        f"{_lo[_j]:9.3g} {_hi[_j]:9.3g}"
+                    )
+                if d_arg["rl"].get("standardise_obs", False):
+                    _std = _std.clamp_min(1e-2).to(device)
+                    _mean = _mean.to(device)
+                    for _m in (actor, qf1, qf2, qf1_target, qf2_target):
+                        if getattr(_m.feature_extractor, "standardise", False):
+                            _m.feature_extractor.set_obs_stats(_mean, _std)
+                    print("[standardise_obs] fitted on the warm-up transitions")
+                _obs_stats_done = True
 
             # ── Pace grad steps to drained (UTD = grad_utd) ──────
             # Accumulate budget so the outer loop spinning faster than
@@ -1321,12 +1371,25 @@ def run_async_sac(d_arg):
 
                 q1 = qf1(state, action).view(-1)
                 q2 = qf2(state, action).view(-1)
+                # qf1_loss and qf2_loss stay the squared error: they are what is
+                # logged, so the TD curves remain comparable with earlier runs.
                 qf1_loss = F.mse_loss(q1, next_q)
                 qf2_loss = F.mse_loss(q2, next_q)
-                qf_loss = qf1_loss + qf2_loss
+                if d_arg["rl"].get("huber", False):
+                    qf_loss = F.smooth_l1_loss(q1, next_q) + F.smooth_l1_loss(
+                        q2, next_q
+                    )
+                else:
+                    qf_loss = qf1_loss + qf2_loss
 
                 q_optimizer.zero_grad()
                 qf_loss.backward()
+                # max_norm = inf measures the gradient norm without clipping it
+                _gc = d_arg["rl"].get("grad_clip", 0.0)
+                qf_grad_norm = torch.nn.utils.clip_grad_norm_(
+                    list(qf1.parameters()) + list(qf2.parameters()),
+                    _gc if _gc > 0 else float("inf"),
+                )
                 q_optimizer.step()
                 grad_steps += 1
 
@@ -1365,11 +1428,32 @@ def run_async_sac(d_arg):
                         )
 
                 if grad_steps % 500 == 0 and d_arg["simulation"]["wandb_track"]:
+                    with torch.no_grad():
+                        _td2 = (q1 - next_q).pow(2)
+                        _dm = done.flatten() > 0.5
+                        _, _lp, _ = actor.get_action(state)
+                        _extra = {
+                            "charts/q1_mean": q1.mean().item(),
+                            "charts/target_mean": next_q.mean().item(),
+                            "charts/target_std": next_q.std().item(),
+                            "charts/qf_grad_norm": float(qf_grad_norm),
+                            "charts/entropy": (-_lp).mean().item(),
+                            "charts/done_frac": _dm.float().mean().item(),
+                        }
+                        if _dm.any():
+                            _extra["charts/td_rmse_done"] = (
+                                _td2[_dm].mean().sqrt().item()
+                            )
+                        if (~_dm).any():
+                            _extra["charts/td_rmse_notdone"] = (
+                                _td2[~_dm].mean().sqrt().item()
+                            )
                     run.log(
                         {
                             "charts/qf1_loss": qf1_loss.item(),
                             "charts/qf2_loss": qf2_loss.item(),
                             "charts/alpha": alpha,
+                            **_extra,
                         },
                         step=drained,
                     )
@@ -1448,6 +1532,10 @@ if __name__ == "__main__":
     parser.add_argument("--rl_threads", type=int, default=4)
     parser.add_argument("--num_envs", type=int, default=28)
     parser.add_argument("--buffer_size", type=int, default=int(2e5))
+    parser.add_argument(
+        "--rb_on_gpu", default="false",
+        help="true: replay states live on the GPU (no CPU gather); needs VRAM.",
+    )
     parser.add_argument("--batch_size_multiplier", type=int, default=64)
     parser.add_argument("--num_loops", type=int, default=3)
     parser.add_argument("--policy_frequency", type=int, default=2)
@@ -1459,6 +1547,34 @@ if __name__ == "__main__":
         default=1.0,
         help="Gradient steps per new env step (update-to-data ratio). "
         "1.0 = grads track drained. Same for all obs modes.",
+    )
+    parser.add_argument("--wandb_project", default="SAC_ASYNC_TME_NEW_HYP_REWARD")
+    parser.add_argument(
+        "--bootstrap_truncation",
+        default="false",
+        help="true: a time-limit truncation keeps the bootstrap term of the target "
+        "(done=terminated only, next obs = terminal observation).",
+    )
+    parser.add_argument(
+        "--huber", default="false", help="true: Huber loss for the critics."
+    )
+    parser.add_argument(
+        "--grad_clip",
+        type=float,
+        default=0.0,
+        help="Critic gradient-norm clip. 0 = off (the norm is still logged).",
+    )
+    parser.add_argument("--q_lr", type=float, default=3e-4)
+    parser.add_argument(
+        "--alpha_init",
+        type=float,
+        default=1.0,
+        help="Initial SAC temperature (autotuned afterwards).",
+    )
+    parser.add_argument(
+        "--standardise_obs",
+        default="false",
+        help="true: standardise vector observations inside the networks.",
     )
     parser.add_argument(
         "--resume",
@@ -1598,7 +1714,7 @@ if __name__ == "__main__":
 
     d_arg_wandb = {
         "entity": args.entity,
-        "project": "SAC_ASYNC_TME_NEW_HYP_REWARD",
+        "project": args.wandb_project,
         "sync_tensorboard": True,
         "monitor_gym": True,
         "save_code": True,
@@ -1661,6 +1777,7 @@ if __name__ == "__main__":
     d_arg_rl = {
         "total_timesteps": args.total_timesteps,
         "buffer_size": args.buffer_size,
+        "rb_on_gpu": str(args.rb_on_gpu).lower().startswith("t"),
         "batch_size": args.batch_size_multiplier * args.num_envs,
         "learning_starts": args.learning_starts,
         "num_loops": args.num_loops,
@@ -1676,7 +1793,12 @@ if __name__ == "__main__":
         "autotune": True,
         "alpha": 0.05,
         "tau": 0.005,
-        "q_lr": 3e-4,
+        "q_lr": args.q_lr,
+        "alpha_init": args.alpha_init,
+        "huber": str(args.huber).lower().startswith("t"),
+        "grad_clip": args.grad_clip,
+        "bootstrap_truncation": str(args.bootstrap_truncation).lower().startswith("t"),
+        "standardise_obs": str(args.standardise_obs).lower().startswith("t"),
         "policy_lr": 3e-4,
         "gamma": 0.99,
     }

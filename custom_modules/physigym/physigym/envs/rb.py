@@ -43,8 +43,10 @@ class ReplayBuffer:
         batch_size,
         state_type=np.float32,
         is_graph=False,
+        store_on_gpu=False,
     ):
         self.device      = device
+        self.store_on_gpu = bool(store_on_gpu) and str(device) != "cpu"
         self.buffer_size = int(buffer_size)
         self.batch_size  = batch_size
         self.is_graph    = is_graph
@@ -53,7 +55,7 @@ class ReplayBuffer:
         self._full = False  # whether buffer has wrapped at least once
 
         print(f"ReplayBuffer | state_dim={state_dim} | is_graph={is_graph} | "
-              f"buffer_size={self.buffer_size} | device={device}")
+              f"buffer_size={self.buffer_size} | device={device} | store_on_gpu={self.store_on_gpu}")
 
         self.is_image = (len(state_dim) == 3)  # (C, H, W)
 
@@ -62,16 +64,17 @@ class ReplayBuffer:
             self._buf = deque(maxlen=self.buffer_size)
             self.use_torch_tensors = False
         else:
-            pin = (str(device) != "cpu")
+            pin = (str(device) != "cpu") and not self.store_on_gpu
+            sdev = device if self.store_on_gpu else "cpu"
             try:
                 # ── Images stored as uint8 on CPU (pinned) to save VRAM ──
                 # Small tensors (action/reward/done) live on GPU directly.
                 if self.is_image:
-                    self.state      = torch.empty((self.buffer_size, *state_dim), dtype=torch.uint8,   pin_memory=pin)
-                    self.next_state = torch.empty((self.buffer_size, *state_dim), dtype=torch.uint8,   pin_memory=pin)
+                    self.state      = torch.empty((self.buffer_size, *state_dim), dtype=torch.uint8,   pin_memory=pin, device=sdev)
+                    self.next_state = torch.empty((self.buffer_size, *state_dim), dtype=torch.uint8,   pin_memory=pin, device=sdev)
                 else:
-                    self.state      = torch.empty((self.buffer_size, *state_dim), dtype=torch.float32, pin_memory=pin)
-                    self.next_state = torch.empty((self.buffer_size, *state_dim), dtype=torch.float32, pin_memory=pin)
+                    self.state      = torch.empty((self.buffer_size, *state_dim), dtype=torch.float32, pin_memory=pin, device=sdev)
+                    self.next_state = torch.empty((self.buffer_size, *state_dim), dtype=torch.float32, pin_memory=pin, device=sdev)
                 self.action     = torch.empty((self.buffer_size, *action_dim), dtype=torch.float32).to(device)
                 self.reward     = torch.empty((self.buffer_size, 1),           dtype=torch.float32).to(device)
                 self.done       = torch.empty((self.buffer_size, 1),           dtype=torch.uint8).to(device)
@@ -232,9 +235,13 @@ class ReplayBuffer:
         idx = torch.randint(0, current_size, (self.batch_size,), device=self.device)
 
         if self.use_torch_tensors:
-            idx_cpu = idx.cpu()
-            s  = self.state[idx_cpu].to(self.device, non_blocking=True)
-            ns = self.next_state[idx_cpu].to(self.device, non_blocking=True)
+            if self.store_on_gpu:
+                s  = self.state[idx]
+                ns = self.next_state[idx]
+            else:
+                idx_cpu = idx.cpu()
+                s  = self.state[idx_cpu].to(self.device, non_blocking=True)
+                ns = self.next_state[idx_cpu].to(self.device, non_blocking=True)
             if self.is_image:
                 s  = s.float()
                 ns = ns.float()
