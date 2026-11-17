@@ -150,6 +150,15 @@ static PyObject* physicell_start(PyObject *self, PyObject *args) {
         // substrates (stale current_voxel_index). Repeatedly delete the back element
         // instead, which delete_cell handles in O(1) without invalidating the rest.
         std::cout << "reset cells ..." << std::endl;
+        // Segfault fix (2026-11-14, backtrace caught in a vec-env worker): die() ->
+        // delete_cell() -> Cell::remove_self_from_all_neighbors() dereferences every
+        // Cell* in state.neighbors. That list is only rebuilt in the cell's own velocity
+        // update, so a neighbour deleted since (death, lysis, kill) can leave a dangling
+        // pointer in a cell that did not list the deleted cell back (interaction ranges
+        // differ by type). Every cell is deleted below anyway, so empty the lists first.
+        for (size_t i = 0; i < (*all_cells).size(); i++) {
+            (*all_cells)[i]->state.neighbors.clear();
+        }
         while (!(*all_cells).empty()) {
             (*all_cells).back()->die();
         }
