@@ -69,3 +69,6 @@ paraBioFVM/
 ALL_CITATIONS.txt
 custom_modules/
 config/
+# per-env copies written by physigym vectorized.py at every launch (regenerated)
+config/PhysiCell_settings_env*.xml
+config/cells_[0-9]*.csv
