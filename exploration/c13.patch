@@ -1,0 +1,473 @@
+diff --git a/custom_modules/custom.cpp b/custom_modules/custom.cpp
+index 45b60d43..db7a764d 100644
+--- a/custom_modules/custom.cpp
++++ b/custom_modules/custom.cpp
+@@ -221,6 +221,40 @@ int add_substrate(std::string s_substrate, double r_dose) {
+     }
+     return 0;
+ }
++// C13: one-sided influx. Clamps s_substrate to r_value on the x_min wall (a Dirichlet
++// condition, applied by BioFVM on every diffusion step until the next call), so the drug
++// enters from one side and decays with distance from it. The action has no position.
++// r_value <= 0 switches the wall OFF rather than clamping it to 0: a zero-valued
++// Dirichlet wall is a sink that drains the domain.
++// Returns r_value * domain volume, so that get_dose_spent (amount / total_volume)
++// charges exactly the commanded wall value, the same scale as a full-coverage disc.
++double set_wall_influx(std::string s_substrate, double r_value) {
++    int k = microenvironment.find_density_index(s_substrate);
++    bool on = r_value > 0.0;
++    int n_sub = microenvironment.number_of_densities();
++    for (unsigned int kz = 0; kz < microenvironment.mesh.z_coordinates.size(); kz++) {
++        for (unsigned int j = 0; j < microenvironment.mesh.y_coordinates.size(); j++) {
++            int n = microenvironment.voxel_index(0, j, kz);
++            if (on) {
++                // only this substrate is clamped; the others stay free on the wall
++                for (int s = 0; s < n_sub; s++) {
++                    microenvironment.set_substrate_dirichlet_activation(s, n, false);
++                }
++                microenvironment.update_dirichlet_node(n, k, r_value);
++            } else {
++                microenvironment.set_substrate_dirichlet_activation(k, n, false);
++                microenvironment.remove_dirichlet_node(n);
++            }
++        }
++    }
++    if (!on) { return 0.0; }
++    double volume = 0.0;
++    for (unsigned int n = 0; n < microenvironment.number_of_voxels(); n++) {
++        volume += microenvironment.mesh.voxels[n].volume;
++    }
++    return r_value * volume;
++}
++
+ double add_local_substrate(std::string s_substrate, double center_x, double center_y, double radius, double r_dose) {
+     int k = microenvironment.find_density_index(s_substrate);
+     double total_drug_added = 0.0;
+diff --git a/custom_modules/custom.h b/custom_modules/custom.h
+index 69ec99a4..d0103713 100644
+--- a/custom_modules/custom.h
++++ b/custom_modules/custom.h
+@@ -90,4 +90,5 @@ void custom_function( Cell* pCell, Phenotype& phenotype , double dt );
+ 
+ void contact_function( Cell* pMe, Phenotype& phenoMe , Cell* pOther, Phenotype& phenoOther , double dt );
+ int add_substrate(std::string s_substrate, double r_dose);
+-double add_local_substrate(std::string s_substrate, double center_x, double center_y, double radius, double r_dose); 
+\ No newline at end of file
++double add_local_substrate(std::string s_substrate, double center_x, double center_y, double radius, double r_dose); 
++double set_wall_influx(std::string s_substrate, double r_value);
+\ No newline at end of file
+diff --git a/custom_modules/extending/physicellmodule.cpp b/custom_modules/extending/physicellmodule.cpp
+index cd592b35..e596133e 100644
+--- a/custom_modules/extending/physicellmodule.cpp
++++ b/custom_modules/extending/physicellmodule.cpp
+@@ -167,6 +167,12 @@ static PyObject* physicell_start(PyObject *self, PyObject *args) {
+         Cell_Container* cell_container = create_cell_container_for_microenvironment(microenvironment, mechanics_voxel_size);
+ 
+         // reset tissue
++        // C13: the wall influx is a Dirichlet state that outlives the episode; clear it
++        // so the first diffusion step of a new episode starts with the wall off.
++        if (parameters.doubles.find_index("drug_1_influx") > -1) {
++            set_wall_influx("drug_1", 0.0);
++        }
++
+         std::cout << "reset tissue ..." << std::endl;
+         display_cell_definitions(std::cout);
+         setup_tissue();  // modify this in the custom code
+@@ -279,8 +285,15 @@ static PyObject* physicell_step(PyObject *self, PyObject *args) {
+                 double target_r = parameters.doubles("drug_1_radius");
+                 double target_dose = parameters.doubles("drug_1_dose");
+ 
++                // C13: drug_1_influx = 1 delivers the dose as a wall value on x_min instead
++                // of a disc. The parameter is optional so older settings XMLs are unchanged.
++                bool influx = (parameters.doubles.find_index("drug_1_influx") > -1)
++                    && (parameters.doubles("drug_1_influx") > 0.5);
++
+                 // Execute the targeted dose and capture the total mass administered
+-                double amount_used = add_local_substrate("drug_1", target_x, target_y, target_r, target_dose);
++                double amount_used = influx
++                    ? set_wall_influx("drug_1", target_dose)
++                    : add_local_substrate("drug_1", target_x, target_y, target_r, target_dose);
+ 
+                 // Save the amount used to a custom parameter so Python can pull it as a penalty
+                 parameters.doubles("drug_1_amount_used") = amount_used;
+diff --git a/custom_modules/physigym/physigym/envs/run.py b/custom_modules/physigym/physigym/envs/run.py
+index 3d1525f7..49b88d3a 100644
+--- a/custom_modules/physigym/physigym/envs/run.py
++++ b/custom_modules/physigym/physigym/envs/run.py
+@@ -252,6 +252,7 @@ def actor_process(
+                     "train_test": train_test,
+                     "type_mode": type_mode,
+                     "ic_threshold": float(info.get("ic_threshold", float("nan"))),
++                    "ic_band_frac": float(info.get("ic_band_frac", float("nan"))),
+                     # action-smoothness metrics from wrapper (0.0 if absent)
+                     "action_step_delta_mean": float(
+                         info.get("action_step_delta_mean", 0.0)
+@@ -528,6 +529,7 @@ def _emit_episode_stats(stats_queue, i, info, ep_ret, local_step, begin_time):
+         "train_test": train_test,
+         "type_mode": type_mode,
+         "ic_threshold": float(info.get("ic_threshold", float("nan"))),
++        "ic_band_frac": float(info.get("ic_band_frac", float("nan"))),
+         "action_step_delta_mean": float(info.get("action_step_delta_mean", 0.0)),
+         "action_step_delta_std": float(info.get("action_step_delta_std", 0.0)),
+         "action_autocorr_lag1": float(info.get("action_autocorr_lag1", 0.0)),
+@@ -669,6 +671,9 @@ def run_random_policy(d_arg):
+                         f"charts/{split}_ic_threshold": float(
+                             info.get("ic_threshold", float("nan"))
+                         ),
++                        f"charts/{split}_ic_band_frac": float(
++                            info.get("ic_band_frac", float("nan"))
++                        ),
+                     }
+ 
+                     buf = return_buffers[split]
+@@ -833,6 +838,9 @@ def run_heuristic_policy(d_arg):
+                         f"charts/{split}_ic_threshold": float(
+                             info.get("ic_threshold", float("nan"))
+                         ),
++                        f"charts/{split}_ic_band_frac": float(
++                            info.get("ic_band_frac", float("nan"))
++                        ),
+                     }
+                     buf = return_buffers[split]
+                     if len(buf) >= 10:
+@@ -1206,6 +1214,9 @@ def run_async_sac(d_arg):
+                 log_dict[f"charts/{split}_ic_threshold"] = stat.get(
+                     "ic_threshold", float("nan")
+                 )
++                log_dict[f"charts/{split}_ic_band_frac"] = stat.get(
++                    "ic_band_frac", float("nan")
++                )
+ 
+                 # ── Q-value calibration (test episodes only) ─────────
+                 q_calib = stat.get("q_calibration_data", None)
+@@ -1474,6 +1485,18 @@ if __name__ == "__main__":
+         help="Sample network_field ICs without replacement so every episode starts "
+         "at exactly --tumor/--Macrophage/--T_cells cells, whatever the threshold.",
+     )
++    parser.add_argument(
++        "--influx",
++        default="false",
++        help="C13: deliver drug_1_dose as a Dirichlet value on the x_min wall "
++        "(set_wall_influx) instead of a disc. Charged at the commanded value.",
++    )
++    parser.add_argument(
++        "--drug_D",
++        type=float,
++        default=None,
++        help="Override drug_1's diffusion coefficient (micron^2/min). C13 uses 30.",
++    )
+     parser.add_argument("--frequence_episode_test", type=int, default=4)
+     parser.add_argument("--img_mc_grid_size", type=int, default=64)
+     parser.add_argument("--w_cell", type=float, default=0.3)
+@@ -1569,6 +1592,8 @@ if __name__ == "__main__":
+         "wandb_track": b_wandb,
+         "seed": i_seed,
+         "max_time": args.max_time_episode,
++        "influx": args.influx.lower() == "true",
++        "drug_D": args.drug_D,
+     }
+ 
+     d_arg_wandb = {
+diff --git a/custom_modules/physigym/physigym/envs/vectorized.py b/custom_modules/physigym/physigym/envs/vectorized.py
+index 248c7446..405312ba 100644
+--- a/custom_modules/physigym/physigym/envs/vectorized.py
++++ b/custom_modules/physigym/physigym/envs/vectorized.py
+@@ -111,6 +111,18 @@ def make_physigym_env(env_id: int, cfg: dict):
+         os.makedirs(out_path, exist_ok=True)
+         root.xpath("//save/folder")[0].text = out_path
+         root.xpath("//initial_conditions/cell_positions/filename")[0].text = env_cells
++        # C13: wall influx instead of the disc (physicellmodule.cpp reads drug_1_influx,
++        # and an XML without it keeps the disc), and drug_1's diffusion coefficient.
++        if sim_cfg.get("influx"):
++            up = root.xpath("//user_parameters")[0]
++            if not up.xpath("./drug_1_influx"):
++                etree.SubElement(up, "drug_1_influx", type="double", units="", description="")
++            up.xpath("./drug_1_influx")[0].text = "1"
++        if sim_cfg.get("drug_D") is not None:
++            root.xpath(
++                "//microenvironment_setup/variable[@name='drug_1']"
++                "/physical_parameter_set/diffusion_coefficient"
++            )[0].text = repr(float(sim_cfg["drug_D"]))
+         tree.write(env_xml, pretty_print=True)
+ 
+         local_model_cfg = model_cfg.copy()
+diff --git a/custom_modules/physigym/physigym/envs/wrapper.py b/custom_modules/physigym/physigym/envs/wrapper.py
+index 17b52294..c69e6c1d 100644
+--- a/custom_modules/physigym/physigym/envs/wrapper.py
++++ b/custom_modules/physigym/physigym/envs/wrapper.py
+@@ -425,6 +425,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
+         self.mode = "train"
+         self.type_mode = "init"
+         self.ic_threshold = float("nan")
++        self.ic_band_frac = float("nan")
+         self._test_mode_idx = 0
+         self.frequence_episode_test = frequence_episode_test
+ 
+@@ -523,8 +524,22 @@ class PhysiCellModelWrapper(gym.Wrapper):
+             self.ic_threshold = float("nan")
+ 
+         _, self.type_mode = generate_initial_condition(**gen_cfg)
++        self.ic_band_frac = self._band_fraction(csv_path)
+         self.update_cell_path_cell_folder(csv_path)
+ 
++    # C13: half-max band edge of the x_min wall influx at D = 30, wall value 1
++    # (exploration/influx_bridge_check.py). Logged for every run, influx or not.
++    BAND_EDGE_UM = 17.5
++
++    def _band_fraction(self, csv_path):
++        """Fraction of the IC's tumour cells within BAND_EDGE_UM of the x_min wall."""
++        try:
++            df = pd.read_csv(csv_path)
++            x = df.loc[df["type"] == "tumor", "x"]
++            return float((x < self.BAND_EDGE_UM).mean()) if len(x) else float("nan")
++        except Exception:
++            return float("nan")
++
+     def initial_condition(self, no_generation_cfg=None):
+         """Replay mode: cycle through a fixed list of CSV files."""
+         if no_generation_cfg is None:
+@@ -537,6 +552,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
+         self.current_csv_idx += 1
+         self.type_mode = "replay"
+         self.ic_threshold = float("nan")
++        self.ic_band_frac = self._band_fraction(csv_path)
+         self.update_cell_path_cell_folder(csv_path)
+ 
+     # ── Core gym interface ───────────────────────────────────────
+@@ -624,6 +640,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
+         info["train_test"] = self.mode
+         info["type_mode"] = self.type_mode
+         info["ic_threshold"] = self.ic_threshold
++        info["ic_band_frac"] = self.ic_band_frac
+         info["step_episode"] = 0
+ 
+         return obs, info
+@@ -752,6 +769,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
+                 "dose_spent": dose_spent,
+                 "type_mode": self.type_mode,
+                 "ic_threshold": self.ic_threshold,
++                "ic_band_frac": self.ic_band_frac,
+                 "step_episode": self.env.unwrapped.step_episode,
+                 "train_test": self.mode,
+             }
+diff --git a/exploration/influx_bridge_check.py b/exploration/influx_bridge_check.py
+new file mode 100644
+index 00000000..fc711b57
+--- /dev/null
++++ b/exploration/influx_bridge_check.py
+@@ -0,0 +1,169 @@
++"""C13 step 4: does the one-sided wall influx reward a tumour near the wall and not one far from it?
++
++Drives the compiled bridge (extending.physicell) directly, one process per episode, with
++drug_1_influx = 1 so physicellmodule.cpp routes drug_1_dose to set_wall_influx (x_min
++wall, Dirichlet) instead of the disc. drug_1 diffusion is raised from 0 to 30.
++
++Design: one network_field IC per seed, run as generated and mirrored in x (x -> 63 - x).
++The mirror keeps every cell, shape and neighbour relation, and only moves the population
++relative to the wall, so any near/far difference is the geometry and not the IC.
++Each placement runs untreated (dose 0) and at a constant wall value. The pass criterion
++is that the treatment effect (untreated - treated tumour count) is larger when the
++tumour sits near the wall.
++
++Also records, from the first treated episode, the drug_1 profile along x after one and
++after all steps, and checks that dose 0 leaves no Dirichlet sink (drug stays 0).
++
++Run from anywhere with ~/Documents/Git/PhysiCell/.venv/bin/python.
++"""
++import argparse
++import json
++import multiprocessing as mp
++import os
++import sys
++
++import numpy as np
++import pandas as pd
++from lxml import etree
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++ROOT = os.path.dirname(HERE)
++ENVS = os.path.join(ROOT, "custom_modules/physigym/physigym/envs")
++sys.path[:0] = [ENVS]
++from init_conds import generate_initial_condition  # noqa: E402
++
++BASE_XML = os.path.join(ROOT, "config/PhysiCell_settings.xml")
++L = 63.0
++DT_GYM = 15.0
++
++
++def make_ic(path, seed, threshold):
++    params = {ct: {"correlation_length": 45, "threshold": threshold, "number_cells": n}
++              for ct, n in (("tumor", 128), ("macrophage", 32), ("t_cell", 32))}
++    generate_initial_condition(path, ["network_field"], 0, L, 0, L, params,
++                               seed=seed, matched=True)
++    return pd.read_csv(path)
++
++
++def build_xml(dst, folder, ic_csv, seed, max_time, D, influx):
++    tree = etree.parse(BASE_XML)
++    r = tree.getroot()
++    put = lambda xp, v: setattr(r.xpath(xp)[0], "text", str(v))
++    put("//overall/max_time", float(max_time))
++    put("//save/folder", folder)
++    put("//save/full_data/enable", "false")
++    put("//save/SVG/enable", "false")
++    put("//random_seed", int(seed))
++    put("//user_parameters/number_of_cells", 0)
++    put("//initial_conditions/cell_positions/folder", os.path.dirname(ic_csv))
++    put("//initial_conditions/cell_positions/filename", os.path.basename(ic_csv))
++    v = r.xpath("//microenvironment_setup/variable[@name='drug_1']")[0]
++    v.xpath("./physical_parameter_set/diffusion_coefficient")[0].text = repr(float(D))
++    up = r.xpath("//user_parameters")[0]
++    if not up.xpath("./drug_1_influx"):
++        e = etree.SubElement(up, "drug_1_influx", type="double", units="", description="C13")
++        e.text = "0"
++    up.xpath("./drug_1_influx")[0].text = "1" if influx else "0"
++    tree.write(dst, pretty_print=True)
++
++
++def drug_profile(physicell):
++    a = np.array(physicell.get_microenv("drug_1"))
++    x, c = a[:, 0], a[:, 3]
++    xs = np.unique(x)
++    return xs, np.array([c[x == xi].mean() for xi in xs])
++
++
++def episode(task):
++    os.chdir(ROOT)  # ./config rules are relative: wrong cwd loads zero rules silently
++    from extending import physicell
++    tag, out = task["tag"], task["out"]
++    folder = os.path.join(out, tag)
++    os.makedirs(folder, exist_ok=True)
++    xml = os.path.join(folder, "settings.xml")
++    build_xml(xml, folder, task["ic"], task["seed"], task["steps"] * DT_GYM, task["D"], True)
++    physicell.start(xml, False)
++    counts, prof1, drug_mass = [], None, []
++    for s in range(task["steps"]):
++        physicell.set_parameter("drug_1_dose", float(task["dose"]))
++        physicell.step()
++        cells = physicell.get_cell()
++        counts.append(sum(1 for c in cells if c[5] == "tumor" and c[4] < 0.5))
++        xs, p = drug_profile(physicell)
++        drug_mass.append(float(p.mean()))
++        if s == 0:
++            prof1 = p.tolist()
++    physicell.stop()
++    res = dict(task, counts=counts, drug_mean=drug_mass, prof_first=prof1,
++               prof_last=p.tolist(), xs=xs.tolist())
++    with open(os.path.join(folder, "result.json"), "w") as f:
++        json.dump(res, f)
++    return res
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3, 4])
++    ap.add_argument("--threshold", type=float, default=0.75)
++    ap.add_argument("--dose", type=float, default=1.0)
++    ap.add_argument("--D", type=float, default=30.0)
++    ap.add_argument("--steps", type=int, default=192)
++    ap.add_argument("--workers", type=int, default=8)
++    ap.add_argument("--out", default="/tmp/influx_check")
++    a = ap.parse_args()
++    os.makedirs(a.out, exist_ok=True)
++
++    tasks = []
++    for seed in a.seeds:
++        ic = os.path.join(a.out, f"ic_s{seed}.csv")
++        df = make_ic(ic, seed, a.threshold)
++        cx = df.loc[df["type"] == "tumor", "x"].mean()
++        # "near" is whichever of the IC and its mirror has the tumour closer to x_min
++        mir = df.copy()
++        mir["x"] = L - mir["x"]
++        near, far = (df, mir) if cx <= L / 2 else (mir, df)
++        for name, d in (("near", near), ("far", far)):
++            p = os.path.join(a.out, f"ic_s{seed}_{name}.csv")
++            d.to_csv(p, index=False)
++            tx = float(d.loc[d["type"] == "tumor", "x"].mean())
++            for dose in (0.0, a.dose):
++                tasks.append(dict(tag=f"s{seed}_{name}_d{dose}", ic=p, seed=seed,
++                                  place=name, tumour_cx=tx, dose=dose, D=a.D,
++                                  steps=a.steps, out=a.out))
++    # One episode per process: a second physicell.start(xml, False) in a process that
++    # already ran one re-initialises global state and kills the worker silently.
++    todo = [t for t in tasks
++            if not os.path.exists(os.path.join(a.out, t["tag"], "result.json"))]
++    with mp.get_context("spawn").Pool(a.workers, maxtasksperchild=1) as pool:
++        pool.map(episode, todo, chunksize=1)
++    res = []
++    for t in tasks:
++        with open(os.path.join(a.out, t["tag"], "result.json")) as f:
++            res.append(json.load(f))
++
++    rows = [dict(seed=r["seed"], place=r["place"], cx=r["tumour_cx"], dose=r["dose"],
++                 final=r["counts"][-1], auc=float(np.mean(r["counts"])),
++                 drug_mean=float(np.mean(r["drug_mean"]))) for r in res]
++    df = pd.DataFrame(rows)
++    df.to_csv(os.path.join(a.out, "summary.csv"), index=False)
++    print(df.to_string(index=False))
++    piv = df.pivot_table(index=["seed", "place"], columns="dose", values=["final", "auc"])
++    eff = pd.DataFrame({
++        "effect_final": piv["final"][0.0] - piv["final"][a.dose],
++        "effect_auc": piv["auc"][0.0] - piv["auc"][a.dose],
++    })
++    print(eff.to_string())
++    print(eff.groupby(level="place").mean().to_string())
++    untreated = df[df.dose == 0.0]
++    print("untreated drug mean (must be 0, no sink):", untreated.drug_mean.abs().max())
++    r0 = next(r for r in res if r["dose"] > 0)
++    xs, pf, pl = map(np.array, (r0["xs"], r0["prof_first"], r0["prof_last"]))
++    print("profile after 1 step, x=0.5,5.5,10.5,..:", np.round(pf[::5], 3).tolist())
++    print("profile at end:", np.round(pl[::5], 3).tolist())
++    for thr in (0.5, 0.25):
++        above = xs[pl >= thr]
++        print(f"band edge (drug >= {thr}) at end: x <= {above.max() if len(above) else 0}")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/run_influx.sh b/run_influx.sh
+new file mode 100755
+index 00000000..acb3d197
+--- /dev/null
++++ b/run_influx.sh
+@@ -0,0 +1,40 @@
++#!/usr/bin/env bash
++# C13: one-sided wall influx (x_min, Dirichlet, D = 30) under a non-spatial action.
++# Same ICs, reward and budget as C12 (run_threshold.sh); only the actuator differs.
++# Usage: ./run_influx.sh "<obs modes...>" [random]
++set -euo pipefail
++PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
++cd "$PROJECT_ROOT"
++export PYTHONPATH="${PROJECT_ROOT}:${PROJECT_ROOT}/custom_modules/physigym/physigym/envs:${PYTHONPATH:-}"
++export PHYSIGYM_QUIET=1
++PYTHON="${PYTHON:-${PROJECT_ROOT}/.venv/bin/python}"
++
++read -r -a OBS_MODES <<< "$1"
++DO_RANDOM="${2:-}"
++SEEDS=(1 2 3 4 5)
++W_CELL=0.3
++W_DOSE=0.3
++W_SMOOTH=0.0
++COMMON=(--action_mode full --w_cell ${W_CELL} --w_dose ${W_DOSE} --w_smooth ${W_SMOOTH}
++        --action_repeat 6 --delta_x 0.25 --delta_y 0.25 --delta_radius 0.03
++        --max_time_episode 7200 --total_timesteps 100000 --wandb true
++        --threshold_min 0.45 --threshold_max 0.85 --matched_ic true
++        --influx true --drug_D 30)
++TAG="influx_D30_thr0.45-0.85_matched_w_cell=${W_CELL}_w_dose=${W_DOSE}"
++
++for seed in "${SEEDS[@]}"; do
++  for obs in "${OBS_MODES[@]}"; do
++    echo "=== $(date '+%F %T') SAC seed=${seed} obs=${obs}"
++    "$PYTHON" custom_modules/physigym/physigym/envs/run.py --seed "${seed}" \
++      --observation_mode "${obs}" "${COMMON[@]}" --name "SAC_${obs}_${TAG}_seed${seed}" || echo "!!! failed: ${obs} seed ${seed}"
++  done
++done
++
++if [[ "$DO_RANDOM" == "random" ]]; then
++  for seed in "${SEEDS[@]}"; do
++    echo "=== $(date '+%F %T') RANDOM seed=${seed}"
++    "$PYTHON" custom_modules/physigym/physigym/envs/run.py --mode random --seed "${seed}" \
++      --observation_mode scalars_cells "${COMMON[@]}" --name "random_baseline_${TAG}_seed${seed}" || echo "!!! failed: random seed ${seed}"
++  done
++fi
++echo "=== $(date '+%F %T') done"

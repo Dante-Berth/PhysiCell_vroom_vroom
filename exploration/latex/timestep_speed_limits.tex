@@ -1,0 +1,414 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.3cm,top=2.4cm,bottom=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{booktabs,array,tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{cblue}{HTML}{2A78D6}
+\definecolor{corange}{HTML}{EB6834}
+\definecolor{caqua}{HTML}{1BAF7A}
+\definecolor{cgray}{HTML}{52514E}
+\definecolor{cdark}{HTML}{0B3D91}
+\definecolor{cviolet}{HTML}{6250D6}
+
+\titleformat{\section}{\Large\bfseries\color{cdark}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.6em}{0.6em}
+\titlespacing*{\subsection}{0pt}{1.1em}{0.4em}
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.25}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{cgray}Time steps in BioFVM / PhysiCell}
+\fancyfoot[C]{\small\color{cgray}\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\newtcolorbox{keybox}[1][]{enhanced,breakable,colback=cblue!7,colframe=cblue!70,boxrule=0.6pt,arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,#1}
+\newtcolorbox{warnbox}[1][]{enhanced,breakable,colback=corange!9,colframe=corange!85,boxrule=0.6pt,arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,#1}
+\newtcolorbox{okbox}[1][]{enhanced,breakable,colback=caqua!9,colframe=caqua!80,boxrule=0.6pt,arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,#1}
+\newcommand{\formula}[1]{\begin{center}\fcolorbox{cgray!40}{cgray!6}{\parbox{0.88\linewidth}{\centering\vspace{3pt}\large #1\vspace{3pt}}}\end{center}}
+\newcommand{\code}[1]{\texttt{#1}}
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{cgray!7},frame=single,rulecolor=\color{cgray!30},xleftmargin=4pt,xrightmargin=4pt,breaklines=true,columns=fullflexible,keepspaces=true}
+
+\pgfplotsset{
+  base/.style={width=\linewidth,height=6.4cm,grid=major,grid style={gray!25},tick label style={font=\small},label style={font=\small},title style={font=\small\bfseries},legend style={font=\scriptsize,draw=gray!40,fill=white,fill opacity=0.9,text opacity=1},every axis plot/.append style={line width=1.4pt}},
+}
+
+\begin{document}
+
+\begin{center}
+{\Huge\bfseries\color{cdark} How fast can the simulation ``blink''?}\\[0.6em]
+{\large\color{cgray} The three time steps of BioFVM / PhysiCell, the speed limits of \code{dt\_diffusion},\\ and what happened when I tested ideas to go faster}\\[0.5em]
+{\small\color{cgray} Config analysed: \code{config/PhysiCell\_settings.xml} \quad|\quad all numbers are reproducible with the scripts in \code{exploration/}}
+\end{center}
+
+\begin{keybox}[title={\bfseries The 60-second summary}]
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=2pt]
+\item PhysiCell runs on \textbf{three clocks}: \code{dt\_diffusion} (the heartbeat), \code{dt\_mechanics} and \code{dt\_phenotype}. \textbf{\code{dt\_gym} is not one of them}: it is PhysiGym's decision interval (how often the RL agent acts).
+\item \code{dt\_diffusion} sets the cost: each RL step runs $\code{dt\_gym}/\code{dt\_diffusion}$ heartbeats (1500 now), so it is the clock to raise.
+\item Three rules limit it. For your model the strictest gives $dt_{\max}\approx\mathbf{0.032}$ min, set by the tumor cells' secretion of \code{tumor\_molecule}. \emph{Hidden factor:} BioFVM multiplies every cell rate by $V_{\text{cell}}/V_{\text{voxel}}=3$.
+\item I tested seven ways to treat diffusion and cell sources, plus crowding, freezing a slow substance and bigger voxels. \textbf{At the same accuracy as today there is almost no wall-time gain} (1.1$\times$). \textbf{If you accept 2$\times$ the error you get 2.2$\times$; at 5$\times$ the error, 9$\times$.}
+\item Practical path: set \code{dt\_diffusion}=0.025 (config only). For 0.05--0.1 also make the cell step exact and Strang-split (a small code change, not yet implemented). Then \textbf{verify on real episodes}.
+\end{itemize}
+\end{keybox}
+
+\newpage
+%==============================================================================
+\section{The clocks of PhysiCell}
+%==============================================================================
+\subsection{An orchestra with one conductor}
+Imagine an orchestra. The conductor beats a slow, steady pulse. Some musicians play on \emph{every} beat, others only on every tenth, others only once in a long while. PhysiCell works the same way:
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt]
+\item The \textbf{conductor's beat} is \code{dt\_diffusion}. The program's main loop moves forward exactly one beat at a time.
+\item The two other clocks, \code{dt\_mechanics} and \code{dt\_phenotype}, are musicians who play on every $n$-th beat.
+\item \code{dt\_gym} is \emph{not} a musician: it is the audience clapping at the end of a movement. The simulation stops, the agent looks at the stage and chooses what to do next.
+\end{itemize}
+
+
+
+\subsection{What each clock does, and where}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}p{2.55cm}p{1.2cm}X@{}}
+\toprule
+\textbf{Clock} & \textbf{Your value} & \textbf{What happens at every tick (and where in the code)}\\
+\midrule
+\code{dt\_diffusion} & 0.01 min & The field spreads and decays: \code{microenvironment.simulate\_diffusion\_decay(dt)} (\code{BioFVM\_solvers.cpp}). Then \emph{every cell} secretes and takes up molecules: \code{Secretion::advance} $\to$ \code{simulate\_secretion\_and\_uptake} (\code{PhysiCell\_phenotype.cpp}, \code{BioFVM\_basic\_agent.cpp}). Intracellular models are also called here.\\
+\code{dt\_mechanics} & 0.1 min & Contact interactions, forces, velocities, new positions, spring adhesions, gradient fields (\code{Cell\_Container::update\_all\_cells}, \code{PhysiCell\_cell\_container.cpp}).\\
+\code{dt\_phenotype} & 6 min & Volume growth, cell cycle, death, division, behavior rules (\code{advance\_bundled\_phenotype\_functions}).\\
+\midrule
+\code{dt\_gym} & 15 min & \textbf{Not a PhysiCell clock.} PhysiGym's decision interval: when its countdown fires, \code{physicellmodule.cpp} sets \code{action = true} and leaves the loop; Python reads the observation and applies the action.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}[x=33cm, y=1cm, font=\small]
+  % diffusion ticks
+  \node[anchor=east,color=caqua!70!black] at (-0.005,2.6) {\code{dt\_diffusion}};
+  \foreach \t in {0,0.01,...,0.30} {\draw[caqua!80!black,line width=0.7pt] (\t,2.35) -- (\t,2.85);}
+  \draw[caqua!80!black,line width=0.7pt] (0,2.6)--(0.30,2.6);
+  \node[anchor=west,font=\scriptsize,color=cgray] at (0.0,3.25) {every beat: the field diffuses and decays; every cell secretes / takes up molecules};
+  % mechanics
+  \node[anchor=east,color=cblue] at (-0.005,1.4) {\code{dt\_mechanics}};
+  \foreach \t in {0,0.1,0.2,0.3} {\draw[cblue,line width=1.8pt] (\t,1.1) -- (\t,1.7);}
+  \draw[cblue,line width=0.7pt] (0,1.4)--(0.30,1.4);
+  \node[anchor=west,font=\scriptsize,color=cgray] at (0.0,0.8) {every 10th beat: cells push, pull, stick and move};
+  % phenotype
+  \node[anchor=east,color=corange] at (-0.005,0) {\code{dt\_phenotype}};
+  \draw[corange,line width=1.2pt,-{Stealth}] (0,0)--(0.30,0) node[right,font=\scriptsize] {next tick at 6 min};
+  \draw[corange,line width=2.4pt] (0,-0.3)--(0,0.3);
+  \node[anchor=west,font=\scriptsize,color=cgray] at (0.0,-0.55) {every 600th beat: cells grow, cycle, die, divide, change behavior};
+  % gym
+  \node[anchor=east,color=cviolet] at (-0.005,-1.6) {\code{dt\_gym}};
+  \draw[cviolet,dashed,line width=1.2pt,-{Stealth}] (0,-1.6)--(0.30,-1.6) node[right,font=\scriptsize] {at 15 min};
+  \node[anchor=west,font=\scriptsize,color=cgray] at (0.0,-2.15) {not a PhysiCell clock: PhysiGym stops here, the agent observes and acts};
+  \draw[gray!60] (0,-2.7)--(0.30,-2.7);
+  \foreach \t/\l in {0/0,0.1/0.1,0.2/0.2,0.3/0.3 min} {\draw[gray!60] (\t,-2.7)--(\t,-2.8); \node[font=\scriptsize,gray] at (\t,-3.05) {\l};}
+\end{tikzpicture}
+\caption{The clocks over the first 0.3 minutes, with your values (0.01, 0.1, 6, and 15 min). The first three are PhysiCell's; the fourth belongs to PhysiGym.}
+\end{figure}
+
+\subsection{How the main loop uses them}
+The loop (\code{main.cpp}, \code{physicellmodule.cpp}) steps forward by \code{dt\_diffusion}. Each slower clock has a countdown. It fires when the countdown drops below half a beat:
+\begin{lstlisting}
+while (running) {
+    if (mechanics_countdown  < 0.5*dt_diffusion) { mechanics_countdown  += dt_mechanics;  ... }
+    if (phenotype_countdown  < 0.5*dt_diffusion) { phenotype_countdown  += dt_phenotype;  ... }
+    if (gym_countdown        < 0.5*dt_diffusion) { gym_countdown        += dt_gym; return_to_python(); }
+    microenvironment.simulate_diffusion_decay(dt_diffusion);   // the field
+    update_all_cells();   // secretion/uptake every beat; mechanics and phenotype when due
+    current_time += dt_diffusion;  all_countdowns -= dt_diffusion;
+}
+\end{lstlisting}
+\begin{keybox}
+Two consequences. \textbf{(1)} \code{dt\_diffusion} must be $\le$ \code{dt\_mechanics}, otherwise mechanics would fire late. \textbf{(2)} The other clocks should be exact multiples of \code{dt\_diffusion}: 0.05, 0.025 and 0.1 divide 0.1, 6 and 15 evenly; 0.075 does not.
+\end{keybox}
+
+\subsection{Why \code{dt\_gym} is a different kind of number}
+\code{dt\_diffusion}, \code{dt\_mechanics} and \code{dt\_phenotype} are \emph{numerical} choices: change them and the answer should stay about the same, only more or less accurately. \code{dt\_gym} is a \emph{problem} choice: it says how often the agent can act. Changing it changes the RL problem.
+
+It still matters for speed: one gym step costs $\code{dt\_gym}/\code{dt\_diffusion}$ heartbeats.
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+\code{dt\_diffusion} (min) & 0.01 & 0.025 & 0.05 & 0.1\\
+\midrule
+beats per gym step (15 min) & 1500 & 600 & 300 & 150\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%==============================================================================
+\section{The three speed limits of \code{dt\_diffusion}}
+%==============================================================================
+Think of filming. If the fastest thing in the scene moves quickly, you need many frames per second, otherwise the motion looks wrong. A \emph{frame} here is one heartbeat of length $dt$. We want the biggest $dt$ that is still accurate, because fewer frames means a faster simulation. Three different things can be the ``hummingbird'' and each gives a limit:
+
+\formula{$dt_{\max}\;=\;\min\Big(\ \dfrac{0.1}{r_{\max}}\ ,\ \ \dfrac{0.3\,dx^2}{D_{\max}}\ ,\ \ \code{dt\_mechanics}\ \Big)$}
+The 0.1 and 0.3 are \emph{rules of thumb}, not laws. Section~\ref{sec:tests} measures how well they hold.
+
+\subsection{Limit 1: reactions (decay, secretion, uptake)}
+\textbf{Where it comes from in BioFVM.} A cell pushes the molecule density $p$ in its voxel toward a target $T$ with secretion rate $S$, and removes molecules with uptake rate $U$. The comment in \code{set\_internal\_uptake\_constants} (\code{BioFVM\_basic\_agent.cpp}, lines 134--164) gives the equation and the implicit step used:
+\[
+\frac{dp}{dt}=S\,(T-p)-U\,p
+\quad\Longrightarrow\quad
+p_{\text{new}}=\frac{p_{\text{old}}+dt\,c\,S\,T}{1+dt\,c\,(S+U)},\qquad c=\frac{V_{\text{cell}}}{V_{\text{voxel}}}.
+\]
+The quantity $dt\cdot c\,(S+U)$ is the ``size of the jump compared with the cell's own speed''. If it is small, one step follows the real curve well. The \textbf{hidden multiplier} $c$ (line 151) means a cell bigger than its voxel acts harder than the XML says. In your config a voxel is $1\times1\times1=1\,\mu\text{m}^3$ and the cells are 2--3~$\mu$m$^3$, so every cell rate is 2--3 times larger.
+
+\formula{$r_{\max}=\text{decay}+(S+U)\cdot\dfrac{V_{\text{cell}}}{V_{\text{voxel}}}\qquad\Rightarrow\qquad dt\le\dfrac{0.1}{r_{\max}}$}
+The factor 0.1 means: at least 10 steps within the fastest response time $1/r_{\max}$.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[base,xmode=log,ymode=log,xlabel={rate $\times$ dt},ylabel={error of the fastest change (\%)},title={Error of one fast change when stepping with dt (at $t=1/\text{rate}$)},xmin=0.001,xmax=5,ymin=0.01,ymax=80,legend pos=north west]
+\addplot[cblue] coordinates {(0.001,0.0499792) (0.00113138,0.0565423) (0.00128002,0.0639669) (0.00144819,0.0723657) (0.00163845,0.0818666) (0.00185371,0.0926139) (0.00209725,0.104771) (0.00237278,0.118522) (0.00268452,0.134076) (0.00303721,0.151668) (0.00343623,0.171566) (0.00388768,0.19407) (0.00439844,0.21952) (0.00497631,0.248301) (0.00563009,0.280846) (0.00636977,0.317646) (0.00720663,0.359253) (0.00815343,0.406292) (0.00922462,0.459467) (0.0104365,0.51957) (0.0118077,0.587497) (0.013359,0.664256) (0.0151141,0.750981) (0.0170998,0.848948) (0.0193463,0.959593) (0.021888,1.08453) (0.0247637,1.22556) (0.0280171,1.38473) (0.031698,1.56429) (0.0358624,1.7668) (0.040574,1.99508) (0.0459046,2.25231) (0.0519355,2.542) (0.0587588,2.86805) (0.0664784,3.2348) (0.0752123,3.64702) (0.0850937,4.10996) (0.0962733,4.62939) (0.108922,5.2116) (0.123232,5.86344) (0.139422,6.59231) (0.157739,7.40615) (0.178462,8.31346) (0.201909,9.3232) (0.228435,10.4448) (0.258447,11.688) (0.292402,13.0629) (0.330817,14.5796) (0.37428,16.248) (0.423453,18.078) (0.479086,20.0786) (0.542027,22.2584) (0.613239,24.6244) (0.693806,27.1825) (0.784957,29.9368) (0.888085,32.889) (1.00476,36.0389) (1.13677,39.3834) (1.28611,42.9167) (1.45508,46.63) (1.64625,50.512) (1.86253,54.5481) (2.10723,58.7214) (2.38408,63.0126) (2.6973,67.4003) (3.05167,71.8617) (3.45259,76.3729) (3.90619,80.9094) (4.41938,85.4468) (5,89.9609)};
+\addlegendentry{implicit step (BioFVM)}
+\draw[dashed,gray] (axis cs:0.1,0.01) -- (axis cs:0.1,80);
+\node[font=\scriptsize,gray,anchor=south west] at (axis cs:0.105,0.012) {rule of thumb: 0.1};
+\addplot[only marks,mark=*,mark size=3pt,caqua] coordinates {(0.031,1.5303)};\addlegendentry{dt = 0.01}
+\addplot[only marks,mark=*,mark size=3pt,cviolet] coordinates {(0.0775,3.7545)};\addlegendentry{dt = 0.025}
+\addplot[only marks,mark=*,mark size=3pt,corange] coordinates {(0.31,13.763)};\addlegendentry{dt = 0.1}
+\end{axis}
+\end{tikzpicture}
+\caption{Analytic error of the implicit step for your fastest substance (\code{tumor\_molecule}, rate 3.1/min). The error is roughly half of rate$\times$dt.}
+\end{figure}
+
+\subsection{Limit 2: diffusion}
+\textbf{Where it comes from in BioFVM.} BioFVM advances diffusion with an \emph{implicit} scheme called LOD (locally one-dimensional): first along $x$, then along $y$, each time solving a tridiagonal system with the Thomas algorithm. \code{BioFVM\_solvers.cpp} (lines 125--146 and 300--314) prepares, for every substrate:
+\begin{lstlisting}
+thomas_constant1 = D * dt / dx^2        // c1: how much a voxel mixes with a neighbour per step
+thomas_constant2 = decay * dt / 2       // c2: decay per step (split in 2 for 2D, 3 for 3D)
+diagonal = 1 + 2*c1 + c2                // 1 + c1 + c2 at the walls (nothing leaves the box)
+off-diagonal = -c1
+\end{lstlisting}
+The number $\mathbf{c_1=D\,dt/dx^2}$ is the \textbf{diffusion number}: how far molecules spread in one step, in voxels squared. If it is small, the field barely changes per step. Because the step is implicit it is stable for \emph{any} $dt$; a big $dt$ only costs accuracy.
+\formula{$dt\le\dfrac{0.3\,dx^2}{D_{\max}}\qquad(D_{\max}=\text{largest }D\text{ among substrates that diffuse})$}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[base,xmode=log,ymode=log,xlabel={diffusion number $D\,dt/dx^2$},ylabel={error of ONE step (\%)},title={Sharp features suffer, smooth ones barely},xmin=0.003,xmax=30,ymin=1e-5,ymax=300,legend pos=north west]
+\addplot[corange] coordinates {(0.00316228,0.00447184) (0.00361386,0.00583502) (0.00412992,0.0076128) (0.00471969,0.00993081) (0.00539367,0.0129525) (0.00616389,0.0168906) (0.00704411,0.0220215) (0.00805002,0.0287043) (0.00919958,0.037405) (0.0105133,0.0487285) (0.0120146,0.0634583) (0.0137303,0.0826091) (0.0156911,0.107493) (0.0179318,0.139806) (0.0204925,0.181734) (0.0234188,0.236094) (0.0267631,0.306511) (0.0305849,0.397637) (0.0349525,0.515437) (0.0399438,0.667544) (0.0456478,0.863707) (0.0521665,1.11636) (0.0596159,1.44132) (0.0681292,1.8587) (0.0778582,2.39405) (0.0889765,3.0798) (0.101683,3.9571) (0.116203,5.07827) (0.132797,6.51001) (0.151761,8.33763) (0.173432,10.671) (0.198199,13.6526) (0.226502,17.4693) (0.258847,22.3693) (0.295811,28.6873) (0.338054,36.8832) (0.386328,47.6016) (0.441497,61.7674) (0.504543,80.7423) (0.576593,106.589) (0.658932,142.528) (0.753029,193.774) (0.860563,269.084) (0.983453,383.825) (1.12389,566.273) (1.28439,871.362) (1.4678,1412.53) (1.6774,2440.89) (1.91694,4557.94) (2.19068,9340.44) (2.50352,21370.1) (2.86103,55628.6) (3.26959,168211) (3.73649,604563) (4.27007,2.64962e+06) (4.87984,1.4576e+07) (5.57669,1.04009e+08) (6.37306,9.99403e+08) (7.28314,1.34962e+10) (8.32319,2.68957e+11) (9.51176,8.36321e+12) (10.8701,4.32463e+14) (12.4223,3.99961e+16) (14.1963,7.18946e+18) (16.2235,2.76216e+21) (18.5403,2.5283e+24) (21.1879,6.24189e+27) (24.2135,4.78939e+31) (27.6713,1.34301e+36) (31.6228,1.65622e+41)};\addlegendentry{bumps 3 voxels wide}
+\addplot[cblue] coordinates {(0.00316228,0.000171361) (0.00361386,0.000223758) (0.00412992,0.000292169) (0.00471969,0.000381484) (0.00539367,0.000498086) (0.00616389,0.000650304) (0.00704411,0.000849005) (0.00805002,0.00110836) (0.00919958,0.00144688) (0.0105133,0.00188865) (0.0120146,0.00246515) (0.0137303,0.00321734) (0.0156911,0.00419866) (0.0179318,0.00547872) (0.0204925,0.00714816) (0.0234188,0.00932502) (0.0267631,0.0121629) (0.0305849,0.0158617) (0.0349525,0.020681) (0.0399438,0.0269585) (0.0456478,0.0351324) (0.0521665,0.0457713) (0.0596159,0.0596123) (0.0681292,0.0776098) (0.0778582,0.100999) (0.0889765,0.131375) (0.101683,0.170797) (0.116203,0.221919) (0.132797,0.288155) (0.151761,0.373891) (0.173432,0.484753) (0.198199,0.627941) (0.226502,0.812656) (0.258847,1.05064) (0.295811,1.35683) (0.338054,1.75024) (0.386328,2.25501) (0.441497,2.90177) (0.504543,3.72944) (0.576593,4.78742) (0.658932,6.13867) (0.753029,7.86363) (0.860563,10.0657) (0.983453,12.8788) (1.12389,16.4779) (1.28439,21.0948) (1.4678,27.0409) (1.6774,34.7419) (1.91694,44.7918) (2.19068,58.0376) (2.50352,75.719) (2.86103,99.6999) (3.26959,132.871) (3.73649,179.867) (4.27007,248.407) (4.87984,351.884) (5.57669,514.66) (6.37306,783.427) (7.28314,1253.16) (8.32319,2130.48) (9.51176,3900.73) (10.8701,7807.92) (12.4223,17375.2) (14.1963,43788.8) (16.2235,127541) (18.5403,439043) (21.1879,1.83134e+06) (24.2135,9.5197e+06) (27.6713,6.3666e+07) (31.6228,5.68044e+08)};\addlegendentry{bumps 8 voxels wide}
+\addplot[caqua] coordinates {(0.00316228,9.54967e-07) (0.00361386,1.24717e-06) (0.00412992,1.62877e-06) (0.00471969,2.12713e-06) (0.00539367,2.77797e-06) (0.00616389,3.62794e-06) (0.00704411,4.73796e-06) (0.00805002,6.18758e-06) (0.00919958,8.08068e-06) (0.0105133,1.05529e-05) (0.0120146,1.37815e-05) (0.0137303,1.79977e-05) (0.0156911,2.35036e-05) (0.0179318,3.06936e-05) (0.0204925,4.00828e-05) (0.0234188,5.23435e-05) (0.0267631,6.83538e-05) (0.0305849,8.92598e-05) (0.0349525,0.000116558) (0.0399438,0.000152203) (0.0456478,0.000198743) (0.0521665,0.000259509) (0.0596159,0.000338844) (0.0681292,0.00044242) (0.0778582,0.000577636) (0.0889765,0.000754148) (0.101683,0.000984552) (0.116203,0.00128528) (0.132797,0.00167777) (0.151761,0.00218996) (0.173432,0.0028583) (0.198199,0.00373027) (0.226502,0.00486776) (0.258847,0.00635139) (0.295811,0.00828614) (0.338054,0.0108086) (0.386328,0.0140967) (0.441497,0.0183815) (0.504543,0.0239635) (0.576593,0.0312331) (0.658932,0.0406966) (0.753029,0.053011) (0.860563,0.0690273) (0.983453,0.089847) (1.12389,0.116894) (1.28439,0.152007) (1.4678,0.197558) (1.6774,0.2566) (1.91694,0.333057) (2.19068,0.431967) (2.50352,0.559783) (2.86103,0.724761) (3.26959,0.937435) (3.73649,1.21123) (4.27007,1.56324) (4.87984,2.01516) (5.57669,2.59456) (6.37306,3.33642) (7.28314,4.28517) (8.32319,5.49731) (9.51176,7.04495) (10.8701,9.0205) (12.4223,11.5432) (14.1963,14.7682) (16.2235,18.8997) (18.5403,24.2104) (21.1879,31.0698) (24.2135,39.9888) (27.6713,51.6888) (31.6228,67.213)};\addlegendentry{bumps 30 voxels wide}
+\draw[dashed,gray] (axis cs:0.3,1e-5) -- (axis cs:0.3,300);
+\node[font=\scriptsize,gray,anchor=south west] at (axis cs:0.33,2e-5) {rule: 0.3};
+\draw[dotted,gray] (axis cs:0.03,1e-5) -- (axis cs:0.03,300);
+\node[font=\scriptsize,gray,anchor=south west] at (axis cs:0.033,2e-4) {today (dt 0.01, D = 3)};
+\end{axis}
+\end{tikzpicture}
+\caption{One-step error of the implicit diffusion step versus the exact one, for a pattern of a given width. A smooth field is easy; the 0.3 rule protects the sharp parts and is on the careful side.}
+\end{figure}
+For you: $D=3$ and $dx=1$ give $0.3\cdot1/3=0.1$.
+
+\subsection{Limit 3: the other clocks}
+$dt\le\code{dt\_mechanics}=0.1$, and $dt$ should divide \code{dt\_mechanics}, \code{dt\_phenotype} and \code{dt\_gym} exactly (Section~1).
+
+%==============================================================================
+\section{Your model in numbers}
+%==============================================================================
+\code{exploration/max\_dt.py} reads the XML and applies the three rules (it includes the volume factor).
+\begin{center}
+\small
+\begin{tabular}{@{}lrrcrr@{}}
+\toprule
+substrate & $D$ & decay & fastest cell rate $\times\,V_{\text{cell}}/V_{\text{voxel}}$ & $r_{\max}$ & $0.1/r_{\max}$\\
+\midrule
+\code{anti\_tumoral\_factor} & 3 & 0.001 & $1\times2=2$ (t\_cell) & 2.0 & 0.050\\
+\code{pro\_tumoral\_factor} & 3 & 0.001 & $1\times2=2$ (t\_cell) & 2.0 & 0.050\\
+\code{drug\_1} & 0 & 0.05 & 0 & 0.05 & 2\\
+\code{tumor\_molecule} & 2 & 0.1 & $1\times3=3$ (tumor) & 3.1 & \textbf{0.032}\\
+\code{cytokine} & 0.003 & 0.01 & $1\times2=2$ (t\_cell) & 2.0 & 0.050\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{center}
+\small
+\begin{tabular}{@{}lrl@{}}
+\toprule
+limit & value (min) & comes from\\
+\midrule
+reactions & 0.032 & \code{tumor\_molecule} (3.1/min)\\
+diffusion & 0.1 & $D=3$, $dx=1$\\
+mechanics & 0.1 & \code{dt\_mechanics}\\
+$dt_{\max}$ & \textbf{0.032} & the smallest\\
+suggested & \textbf{0.025} & $\code{dt\_mechanics}/4$; divides 0.1, 6, 15\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=3.3cm,y=0.9cm,font=\small]
+  \draw[gray!60] (-2.3,0)--(1.35,0);
+  \foreach \e/\l in {-2/0.01,-1/0.1,0/1,1/10} {\draw[gray!60] (\e,0)--(\e,-0.12); \node[below,font=\scriptsize,gray] at (\e,-0.12) {\l\,min};}
+  % rows
+  \foreach \t/\y/\c in {-0.4914/4/corange, -0.7782/3/cblue, 0.778/2/cgray, 1.0/1/cgray} {
+     \draw[\c!45,line width=1.2pt] (-2.3,\y)--(\t,\y);
+     \fill[\c] (\t,\y) circle (3.2pt);
+  }
+  \node[anchor=west,font=\scriptsize,corange] at (-0.40,4) {a cell exchanges molecules with its voxel: $1/3.1=0.32$ min};
+  \node[anchor=west,font=\scriptsize,cblue] at (-0.69,3) {a molecule crosses one voxel: $dx^2/2D=0.17$ min};
+  \node[anchor=east,font=\scriptsize,cgray,fill=white,inner sep=1.5pt] at (0.70,2) {\code{dt\_phenotype}: 6 min};
+  \node[anchor=east,font=\scriptsize,cgray,fill=white,inner sep=1.5pt] at (0.92,1) {\code{tumor\_molecule} decay: $1/0.1=10$ min};
+  \draw[caqua,dashed,line width=1.5pt] (-2,-0.1)--(-2,4.6);
+  \draw[cviolet,dashed,line width=1.5pt] (-1.6021,-0.1)--(-1.6021,4.95);
+  \draw[corange,dashed,line width=1.5pt] (-1,-0.1)--(-1,4.6);
+  \node[font=\scriptsize\bfseries,caqua,anchor=south east] at (-2,4.55) {dt=0.01};
+  \node[font=\scriptsize\bfseries,cviolet,anchor=south] at (-1.6021,4.95) {dt=0.025};
+  \node[font=\scriptsize\bfseries,corange,anchor=south west] at (-1,4.55) {dt=0.1};
+\end{tikzpicture}
+\caption{The ruler (log scale): dashed lines are candidate steps. A step should be much shorter than the dot it is compared with. The fastest thing, a cell exchanging molecules with its voxel (about 0.3 min), is what limits $dt$.}
+\end{figure}
+
+%==============================================================================
+\section{I tested the ideas}\label{sec:tests}
+%==============================================================================
+\subsection{How the test works}
+I re-implemented BioFVM's equations in \code{numpy} (\code{exploration/test\_dt\_ideas.py}) on your config: $63\times63$ voxels of 1~$\mu$m, five substrates with your $D$ and decay, 300 tumor cells, 100 T cells and 50 macrophages with the config's secretion, target and uptake rates, and volumes. Fields start at zero and run 15 minutes. Cells are static. The \textbf{reference} is the most accurate scheme at $dt=0.001$ (checked against $0.002$: they agree to $3\times10^{-6}$).
+
+An \emph{error} is the biggest difference in any voxel, divided by the biggest value of that substrate, taken over all substrates. It is a worst-case local error.
+
+Each scheme combines three choices:
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{choice} & \textbf{options}\\
+\midrule
+diffusion step & \textbf{LOD}: BioFVM's implicit scheme. \textbf{EXACT}: exact exponential step through a cosine transform (no time error).\\
+cell step & \textbf{IMP}: BioFVM's implicit Euler. \textbf{EXP}: exact solution $p'=T^{*}+(p-T^{*})e^{-c(S+U)dt}$, $T^{*}=ST/(S+U)$, same cached constants.\\
+splitting & \textbf{LIE}: diffusion, then cells (what the loop does today). \textbf{STR}: Strang: half a cell step, diffusion, half a cell step; error shrinks like $dt^2$ instead of $dt$.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Today's BioFVM is \textbf{LOD--IMP--LIE}.
+
+\subsection{Accuracy against dt}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[base,height=7.4cm,xmode=log,ymode=log,xlabel={dt\_diffusion (min)},ylabel={worst-case local error},title={Error after 15 min against the fine reference},xmin=0.004,xmax=1.2,ymin=1e-5,ymax=0.8,legend pos=north west,legend columns=1]
+\addplot[corange,mark=*,mark size=2pt] coordinates {(0.005,0.00324492) (0.01,0.00646893) (0.025,0.0160156) (0.05,0.0315273) (0.1,0.0611644) (0.2,0.115499) (0.5,0.246843) (1,0.403118)};\addlegendentry{LOD--IMP--LIE (today)}
+\addplot[cblue,mark=square*,mark size=2pt] coordinates {(0.005,0.00159837) (0.01,0.00319812) (0.025,0.00800421) (0.05,0.016047) (0.1,0.0322967) (0.2,0.0654954) (0.5,0.167082) (1,0.323022)};\addlegendentry{LOD--EXP--STR (cell step + Strang only)}
+\addplot[caqua,mark=triangle*,mark size=2.4pt] coordinates {(0.005,2.72281e-05) (0.01,0.000112287) (0.025,0.000706449) (0.05,0.00281085) (0.1,0.0109653) (0.2,0.0400055) (0.5,0.167682) (1,0.35751)};\addlegendentry{EXACT--EXP--STR (all three)}
+\addplot[gray,dashed,mark=none] coordinates {(0.005,0.00469927) (0.01,0.00937858) (0.025,0.0232851) (0.05,0.0459885) (0.1,0.0894166) (0.2,0.167541) (0.5,0.333144) (1,0.450985)};\addlegendentry{LOD--EXP--LIE (exact cell step alone)}
+\addplot[gray,dotted,mark=none] coordinates {(0.005,0.00241993) (0.01,0.00483327) (0.025,0.0120317) (0.05,0.0238973) (0.1,0.0471616) (0.2,0.0918425) (0.5,0.210002) (1,0.363447)};\addlegendentry{LOD--IMP--STR (Strang alone)}
+\draw[dashed,gray!70] (axis cs:0.004,0.006469) -- (axis cs:1.2,0.006469);
+\node[font=\scriptsize,gray,anchor=north east] at (axis cs:1.15,0.006469) {today's error at dt 0.01};
+\draw[dotted,gray!70] (axis cs:0.1,1e-5) -- (axis cs:0.1,0.8);
+\node[font=\scriptsize,gray,anchor=south west] at (axis cs:0.104,1.3e-5) {\code{dt\_mechanics}};
+\end{axis}
+\end{tikzpicture}
+\caption{Measured (numpy re-implementation). Today's scheme has an error proportional to $dt$. The exact scheme with Strang splitting is second order ($\propto dt^2$): at the same accuracy as today it takes steps about 7.6 times longer.}
+\end{figure}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+scheme \textbackslash\ dt (min); error in \% & 0.01 & 0.025 & 0.05 & 0.1 & 0.2 & 0.5 & 1\\
+\midrule
+LOD--IMP--LIE (today) & 0.65 & 1.6 & 3.2 & 6.1 & 11.5 & 24.7 & 40.3 \\
+LOD--EXP--LIE & 0.94 & 2.3 & 4.6 & 8.9 & 16.8 & 33.3 & 45.1 \\
+LOD--IMP--STR & 0.48 & 1.2 & 2.4 & 4.7 & 9.2 & 21.0 & 36.3 \\
+LOD--EXP--STR & 0.32 & 0.80 & 1.6 & 3.2 & 6.5 & 16.7 & 32.3 \\
+EXACT--IMP--LIE & 0.38 & 0.99 & 2.1 & 4.4 & 9.6 & 25.5 & 43.7 \\
+EXACT--EXP--LIE & 0.74 & 1.9 & 3.7 & 7.5 & 14.9 & 32.1 & 44.9 \\
+EXACT--EXP--STR & 0.011 & 0.071 & 0.28 & 1.1 & 4.0 & 16.8 & 35.8 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{What it costs: accuracy is not speed}
+The exact diffusion step is a dense matrix product, about 5 times slower per step than LOD (measured in C++: 280~$\mu$s against 55~$\mu$s for $63\times63$ and 5 substrates); Strang calls the cell step twice (7~$\mu$s each). The table uses these measured per-step costs to \emph{model} the time per simulated minute of each variant. Only today's scheme exists in the code; the others are modelled.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+error budget (relative to today's) & best scheme (with $dt\le0.1$) & dt & error & speedup\\
+\midrule
+same error as today & EXACT--EXP--STR & 0.05 & 0.28\,\% & 1.1$\times$ \\
+2$\times$ today's error & LOD--EXP--STR & 0.025 & 0.80\,\% & 2.2$\times$ \\
+5$\times$ today's error & LOD--EXP--STR & 0.1 & 3.23\,\% & 9.0$\times$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{warnbox}
+\textbf{The honest reading.} At \emph{equal accuracy} the best variant gains only about 1.1$\times$ in wall time, because the exact diffusion step is so much more expensive per step. The real gain comes from \emph{accepting a larger error}: today's worst-case local error at $dt=0.01$ is only 0.65\,\%, so 2$\times$ is 1.3\,\% and 5$\times$ is 3\,\%. Whether that is acceptable depends on what the policy sees and on the reward. That decision needs real episodes, not this test.
+\end{warnbox}
+
+\subsection{The other ideas}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}p{2.9cm}p{3.0cm}X@{}}
+\toprule
+\textbf{idea} & \textbf{result} & \textbf{verdict}\\
+\midrule
+Exact cell step alone & worse: $9.4\times10^{-3}$ vs $6.5\times10^{-3}$ at dt 0.01 & Its error partly cancelled today's implicit-Euler error; the gain only appears together with Strang.\\
+Strang splitting alone & $4.8\times10^{-3}$ at dt 0.01 & Small gain: LOD's own first-order error remains.\\
+Exact cell step + Strang (LOD kept) & $3.2\times10^{-3}$ at dt 0.01; $3.2\times10^{-2}$ at dt 0.1 & \textbf{Best practical option}: small code change (two half-step cell calls, exact exponential), no new diffusion solver; modelled 2.2$\times$ at 2$\times$ error, 9$\times$ at 5$\times$.\\
+Exact diffusion + exact cell + Strang & $1.1\times10^{-4}$ at dt 0.01; same accuracy as today at dt 0.076 & Very accurate, but 5$\times$ costlier per step: net gain 1.1$\times$ at equal accuracy.\\
+Crowding (3 cells per voxel) & today's error $1.1\times10^{-2}$ at dt 0.01, $9.4\times10^{-2}$ at 0.1 & Confirmed: errors about 2$\times$ larger; the dt limit applies per voxel, not per cell.\\
+Freeze \code{cytokine} ($D$: 0.003 $\to$ 0) & error 7\,\% after 15 min, 29\,\% after 240 min & \textbf{Rejected.} A small $D$ still matters near T-cell sources.\\
+Bigger voxels ($dx=2$) & 13\,\% on \code{tumor\_molecule}, 138\,\% on \code{cytokine} vs the block-averaged fine field & \textbf{Changes the model} (a cell fills its voxel up to the target, so a larger voxel is a different physical situation). It lowers $c$ four times, but needs recalibration.\\
+Randomize dt per episode & not testable here & Possible, but BioFVM caches coefficients per microenvironment and bakes in the first dt, so a cache fix is needed first.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{What these tests do not show}
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt]
+\item Cells are \emph{static}: no movement, growth, division or death. The real model adds noise and changes the cell rates over time.
+\item The code is a numpy re-implementation of BioFVM's equations, not the C++ engine; the cost column is a model built from measured per-step costs.
+\item Rates changed by \code{cell\_rules.csv} at run time are not visible to \code{max\_dt.py}.
+\item The metric is a worst-case local field error, not the quantities the RL agent uses.
+\end{itemize}
+
+%==============================================================================
+\section{What I recommend}
+%==============================================================================
+\begin{enumerate}[leftmargin=1.4em,itemsep=3pt]
+\item \textbf{Measure first.} Profile \code{step()}: how much time goes to diffusion and secretion? Every gain above applies only to that share.
+\item \textbf{Cheap and safe: \code{dt\_diffusion}=0.025} (2.5$\times$ fewer beats, in the safe zone of the rules). It is a config change only.
+\item \textbf{If you want more:} make the cell step exact and split it with Strang (two calls with $dt/2$ around the diffusion), then try 0.05 and 0.1. Modelled gain 2--9$\times$ for 1.3--3\,\% worst-case local error.
+\item \textbf{Verify on real episodes:} same seeds at dt = 0.01, 0.025, 0.05, 0.1; compare the metrics the agent and reward use (tumor size, drug near the wall, T-cell counts, returns by \code{ic\_band\_frac}) with the seed-to-seed spread.
+\item \textbf{Optionally randomize dt per episode} from the verified safe set, and evaluate at the finest.
+\item \textbf{Do not:} freeze \code{cytokine}, use bigger voxels without recalibrating, or use the dense exact diffusion step for speed.
+\end{enumerate}
+
+\begin{keybox}[title={\bfseries One-page recipe for any model}]
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt]
+\item Write every rate (decay, secretion, uptake). Multiply cell rates by $V_{\text{cell}}/V_{\text{voxel}}$ and add the decay. The biggest is $r_{\max}$.
+\item $dt_{\text{react}}=0.1/r_{\max}$, $\;dt_{\text{diff}}=0.3\,dx^2/D_{\max}$, $\;dt_{\text{mech}}=\code{dt\_mechanics}$.
+\item $dt_{\max}=\min$ of the three. Pick $dt=\code{dt\_mechanics}/k$ ($k$ a whole number) that is $\le dt_{\max}$ and divides \code{dt\_phenotype} and \code{dt\_gym}.
+\item Run the same seeds at $dt$ and $dt/2$; keep $dt$ if the metrics differ by less than the seed-to-seed spread.
+\item The speedup on diffusion and secretion is $dt/dt_{\text{old}}$; the total depends on their share of the step.
+\end{enumerate}
+\end{keybox}
+
+\section*{Glossary and files}
+\small
+\textbf{Voxel}: one small cube of the grid (here 1~$\mu$m per side). \textbf{Rate}: how fast something changes, per minute. \textbf{Implicit}: the next state is found by solving an equation that includes itself; it never blows up but can be less accurate. \textbf{Strang splitting}: do two processes in a symmetric order (half, full, half) to cancel the leading error.
+
+Files: \code{exploration/max\_dt.py} (the three limits from an XML), \code{exploration/test\_dt\_ideas.py} (this test; results in \code{dt\_ideas\_results.json} and \code{.txt}), \code{BioFVM/BioFVM\_diffusion\_spectral.cpp} (the exact diffusion step, opt-in with \code{BIOFVM\_SOLVER=spectral}), \code{exploration/speedup\_notes.md}.
+
+\end{document}
