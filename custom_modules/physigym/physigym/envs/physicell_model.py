@@ -159,6 +159,20 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         # output
         return d_action_space
 
+    def step(self, action, **kwargs):
+        # action_mode "full" only exposes drug_1_dose, so drug_1_x/y/radius keep their
+        # settings.xml value (0) and add_local_substrate skips a radius-0 disc: a bare
+        # env (no PhysiCellModelWrapper) never doses. Default them to the whole-domain
+        # disc the wrapper sends; values the caller passes win.
+        if self.action_mode == "full":
+            action = dict(action)
+            action.setdefault("drug_1_x", np.array([self.x_min + self.width / 2]))
+            action.setdefault("drug_1_y", np.array([self.y_min + self.height / 2]))
+            action.setdefault(
+                "drug_1_radius", np.array([np.hypot(self.width / 2, self.height / 2)])
+            )
+        return super().step(action, **kwargs)
+
     def get_dose_spent(self):
         return physicell.get_parameter("drug_1_amount_used") / (self.total_volume)
 

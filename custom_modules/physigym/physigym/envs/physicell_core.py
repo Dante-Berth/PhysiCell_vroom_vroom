@@ -457,6 +457,9 @@ class CorePhysiCellEnv(gymnasium.Env):
                 print(f"physigym: set {self.settingxml} random_seed to {i_seed}.")
             self.x_root.xpath("//random_seed")[0].text = str(i_seed)
 
+        # rewrite setting xml file: physicell.start() reads the seed from disk, so
+        # without this reset(seed=...) never reached PhysiCell's RNG.
+        self.x_tree.write(self.settingxml, pretty_print=True)
 
         # seed self.np_random number generator
         super().reset(seed=i_seed)
