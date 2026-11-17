@@ -42,7 +42,10 @@ ls_extra_compile_args=[  # straight outta PhysiCell Makefile
     "-fopenmp",  # CFLAG
     "-m64",  # CFLAG
     "-std=c++11",  # CFLAG
-] + ([] if _DEBUG else ["-fomit-frame-pointer"]) + (["-g"] if _DEBUG else [])
+] + ([] if _DEBUG else ["-fomit-frame-pointer",
+                         # BioFVM's LOD Thomas loops are latency-bound and alignment-sensitive
+                         # (same code: 2.43 s vs 2.68 s depending on layout); see Makefile HOT_ALIGN.
+                         "-falign-loops=64", "-falign-functions=64"]) + (["-g"] if _DEBUG else [])
 
 ls_extra_link_args=[  # straight outta PhysiCell Makefile
     "-lgomp",  # needed for openmp

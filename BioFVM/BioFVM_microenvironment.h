@@ -160,6 +160,10 @@ class Microenvironment
 	*/
 	std::vector< std::vector<double> > dirichlet_value_vectors; 
 	std::vector<bool> dirichlet_activation_vector; 
+	// cache of voxel indices with is_Dirichlet == true, see apply_dirichlet_conditions()
+	std::vector<unsigned int> dirichlet_voxel_list;
+	bool dirichlet_list_dirty;
+	unsigned int dirichlet_list_nv;
 	
 	/* new in Version 1.7.0 -- activation vectors can be specified 
 	   on a voxel-by-voxel basis */ 

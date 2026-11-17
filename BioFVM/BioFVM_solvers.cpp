@@ -51,6 +51,7 @@
 #include "BioFVM_diffusion_cuda.h"
 
 #include <iostream>
+#include <cstdlib>
 #include <omp.h>
 
 namespace BioFVM{
@@ -568,14 +569,14 @@ void diffusion_decay_solver__constant_coefficients_LOD_2D( Microenvironment& M, 
 		const int jjump2 = M.thomas_j_jump;
 		double* __restrict__ soa2 = M.soa_p;
 
-		static std::vector<double> dx2, cxf2, dy2, cyf2, c1f2;
+		static std::vector<double> dx2, cxf2, dy2, cyf2, c1f2, idx2; // idx2 = 1/dx2 (opt-in path)
 		static std::vector<double> decay_factor2;
 		static std::vector<unsigned int> diff_subs2;   // indices of D>0 substrates
 		static std::vector<unsigned int> nodiff_subs2; // indices of D=0 substrates
 		static Microenvironment* last_M_2D = nullptr;
 		if( dx2.size() != nx2 * ns2 || &M != last_M_2D )
 		{
-			dx2.resize(nx2*ns2); cxf2.resize(nx2*ns2);
+			dx2.resize(nx2*ns2); cxf2.resize(nx2*ns2); idx2.resize(nx2*ns2);
 			dy2.resize(ny2*ns2); cyf2.resize(ny2*ns2);
 			c1f2.resize(ns2);
 			decay_factor2.resize(ns2, 1.0);
@@ -592,7 +593,7 @@ void diffusion_decay_solver__constant_coefficients_LOD_2D( Microenvironment& M, 
 				}
 				else { diff_subs2.push_back(s); }
 				for( unsigned int i=0; i<nx2; i++ )
-				{ dx2[i*ns2+s]=M.thomas_denomx[i][s]; cxf2[i*ns2+s]=M.thomas_cx[i][s]; }
+				{ dx2[i*ns2+s]=M.thomas_denomx[i][s]; cxf2[i*ns2+s]=M.thomas_cx[i][s]; idx2[i*ns2+s]=1.0/M.thomas_denomx[i][s]; }
 				for( unsigned int j=0; j<ny2; j++ )
 				{ dy2[j*ns2+s]=M.thomas_denomy[j][s]; cyf2[j*ns2+s]=M.thomas_cy[j][s]; }
 			}
@@ -601,95 +602,163 @@ void diffusion_decay_solver__constant_coefficients_LOD_2D( Microenvironment& M, 
 		const unsigned int nd2 = diff_subs2.size();
 		const unsigned int nn2 = nodiff_subs2.size();
 
-		// scalar decay for zero-diffusion substrates — one parallel sweep, no Thomas
+		// scalar decay for zero-diffusion substrates: substrate-outer so the inner loop
+		// is a contiguous, vectorizable scale of one substrate plane.
 		if( nn2 > 0 )
 		{
 			#pragma omp parallel for
-			for( unsigned int v=0; v<nv2; v++ )
+			for( unsigned int v0=0; v0<nv2; v0+=1024 )
+			{
+				const unsigned int v1 = ( v0 + 1024 < nv2 ) ? v0 + 1024 : nv2;
 				for( unsigned int si=0; si<nn2; si++ )
 				{
 					const unsigned int s = nodiff_subs2[si];
-					soa2[s*nv2 + v] *= decay_factor2[s];
+					const double f = decay_factor2[s];
+					double* __restrict__ p = soa2 + (size_t)s*nv2;
+					#pragma omp simd
+					for( unsigned int v=v0; v<v1; v++ ) p[v] *= f;
 				}
+			}
 		}
 
-		// x-diffusion: single parallel region, row-outer, diffusing-substrate-inner
+		// x-diffusion, row-blocked. Each x-line is a serial Thomas recurrence; the old loop
+		// only had the ~5 substrates (stride nv) as independent work per step of the chain,
+		// so it was latency-bound on one division per element.
+		// Here XR adjacent rows of one substrate are copied into a small transposed buffer
+		// buf[i*XR + r] and solved together: every step of the chain is one SIMD op over
+		// XR rows (XR=32 -> 8 independent AVX2 chains, enough to hide div/FMA latency).
+		// Same arithmetic, same order per element ((a + c1*b) / d, then a - c*b): the
+		// result is bit-identical to the previous loop. Standalone 63x63, 4 diffusing
+		// substrates, one P-core: 33.4 us -> 15.3 us per x-sweep.
 		M.apply_dirichlet_conditions();
-		#pragma omp parallel for
-		for( unsigned int j=0; j < ny2; j++ )
 		{
-			const int n0 = M.voxel_index(0,j,0);
-			for( unsigned int si=0; si<nd2; si++ )
+			// BIOFVM_LOD_RECIPROCAL=1: see the forward sweep below. Read once per process.
+			static const bool lod_reciprocal = []{
+				const char* e = std::getenv( "BIOFVM_LOD_RECIPROCAL" );
+				return e != nullptr && e[0] == '1';
+			}();
+			const unsigned int XR = 32;
+			const unsigned int n_rblocks = (ny2 + XR - 1) / XR;
+			const unsigned int n_tasks = n_rblocks * nd2;
+			#pragma omp parallel
 			{
-				const unsigned int s = diff_subs2[si];
-				soa2[s*nv2+n0] /= dx2[s];
-			}
-			for( unsigned int i=1; i<nx2; i++ )
-			{
-				const int n=n0+i*ijump2, nm=n-ijump2;
-				for( unsigned int si=0; si<nd2; si++ )
+				static thread_local std::vector<double> buf_storage;
+				if( buf_storage.size() < (size_t)nx2 * XR ) buf_storage.resize( (size_t)nx2 * XR );
+				double* __restrict__ buf = buf_storage.data();
+				#pragma omp for schedule(static)
+				for( unsigned int t=0; t < n_tasks; t++ )
 				{
-					const unsigned int s = diff_subs2[si];
-					soa2[s*nv2+n] += c1f2[s]*soa2[s*nv2+nm]; soa2[s*nv2+n] /= dx2[i*ns2+s];
-				}
-			}
-			for( int i=(int)nx2-2; i>=0; i-- )
-			{
-				const int n=n0+i*ijump2, np=n+ijump2;
-				for( unsigned int si=0; si<nd2; si++ )
-				{
-					const unsigned int s = diff_subs2[si];
-					soa2[s*nv2+n] -= cxf2[i*ns2+s]*soa2[s*nv2+np];
+					const unsigned int jb = t / nd2;
+					const unsigned int s = diff_subs2[ t % nd2 ];
+					const unsigned int j_lo = jb * XR;
+					const unsigned int nr = ( j_lo + XR < ny2 ) ? XR : ny2 - j_lo;
+					double* __restrict__ plane = soa2 + (size_t)s*nv2 + (size_t)j_lo*jjump2;
+					// gather rows -> buf (unused lanes = 0 so the SIMD loops run full width)
+					for( unsigned int r=0; r<nr; r++ )
+					{
+						const double* __restrict__ row = plane + (size_t)r*jjump2;
+						for( unsigned int i=0; i<nx2; i++ ) buf[i*XR + r] = row[i*ijump2];
+					}
+					for( unsigned int r=nr; r<XR; r++ )
+						for( unsigned int i=0; i<nx2; i++ ) buf[i*XR + r] = 0.0;
+
+					const double c1 = c1f2[s];
+					if( lod_reciprocal )
+					{
+						// opt-in: multiply by a cached 1/d (as the y-sweep already does).
+						// ~25% faster diffusion; differs from the division at round-off
+						// (~3e-15 relative per sweep), so results are no longer bit-identical.
+						{
+							const double id0 = idx2[s];
+							#pragma omp simd
+							for( unsigned int r=0; r<XR; r++ ) buf[r] *= id0;
+						}
+						for( unsigned int i=1; i<nx2; i++ )
+						{
+							const double id = idx2[i*ns2+s];
+							double* __restrict__ cur = buf + i*XR;
+							const double* __restrict__ prv = buf + (i-1)*XR;
+							#pragma omp simd
+							for( unsigned int r=0; r<XR; r++ ) cur[r] = ( cur[r] + c1*prv[r] ) * id;
+						}
+					}
+					else
+					{
+						{
+							const double d0 = dx2[s];
+							#pragma omp simd
+							for( unsigned int r=0; r<XR; r++ ) buf[r] /= d0;
+						}
+						for( unsigned int i=1; i<nx2; i++ )
+						{
+							const double d = dx2[i*ns2+s];
+							double* __restrict__ cur = buf + i*XR;
+							const double* __restrict__ prv = buf + (i-1)*XR;
+							#pragma omp simd
+							for( unsigned int r=0; r<XR; r++ ) { cur[r] += c1*prv[r]; cur[r] /= d; }
+						}
+					}
+					for( int i=(int)nx2-2; i>=0; i-- )
+					{
+						const double c = cxf2[i*ns2+s];
+						double* __restrict__ cur = buf + i*XR;
+						const double* __restrict__ nxt = buf + (i+1)*XR;
+						#pragma omp simd
+						for( unsigned int r=0; r<XR; r++ ) cur[r] -= c*nxt[r];
+					}
+					// scatter buf -> rows
+					for( unsigned int r=0; r<nr; r++ )
+					{
+						double* __restrict__ row = plane + (size_t)r*jjump2;
+						for( unsigned int i=0; i<nx2; i++ ) row[i*ijump2] = buf[i*XR + r];
+					}
 				}
 			}
 		}
 
-		// y-diffusion: column-blocked to tame stride-nx access along j.
-		// Process BW adjacent x-columns together so each (j,s) touches one cache line
-		// of BW contiguous voxels (x is stride-1 in the SoA substrate plane, jjump=nx).
+		// y-diffusion: column-blocked. Each (j,s) step processes BW contiguous x-voxels of
+		// one row (x is stride-1 in the SoA plane, jjump=nx). BW=64 gives 16 independent
+		// AVX2 chains; BW=8 gave only 2 and was latency-bound (8.7 us -> 4.6 us standalone).
+		// Tasks are (block, substrate) pairs so OpenMP still has work to split.
 		M.apply_dirichlet_conditions();
-		const unsigned int BW = 8;
+		const unsigned int BW = 64;
 		const unsigned int n_blocks = (nx2 + BW - 1) / BW;
-		#pragma omp parallel for
-		for( unsigned int ib=0; ib < n_blocks; ib++ )
+		const unsigned int n_ytasks = n_blocks * nd2;
+		#pragma omp parallel for schedule(static)
+		for( unsigned int t=0; t < n_ytasks; t++ )
 		{
+			const unsigned int ib = t / nd2;
+			const unsigned int s = diff_subs2[ t % nd2 ];
 			const unsigned int i_lo = ib * BW;
 			const unsigned int i_hi = ( i_lo + BW < nx2 ) ? i_lo + BW : nx2;
 			const unsigned int bw = i_hi - i_lo;
+			const double c1 = c1f2[s];
+			double* __restrict__ col = soa2 + (size_t)s*nv2 + i_lo; // base of block, row 0
 			// forward sweep
-			for( unsigned int si=0; si<nd2; si++ )
 			{
-				const unsigned int s = diff_subs2[si];
-				const double c1 = c1f2[s];
-				double* __restrict__ col = soa2 + s*nv2 + i_lo; // base of block, row 0
 				const double inv0 = 1.0 / dy2[s];
 				#pragma omp simd
 				for( unsigned int b=0; b<bw; b++ )
 					col[b] *= inv0;
-				for( unsigned int j=1; j<ny2; j++ )
-				{
-					const double invd = 1.0 / dy2[j*ns2+s];
-					double* __restrict__ cur = col + (size_t)j*jjump2;
-					const double* __restrict__ prv = col + (size_t)(j-1)*jjump2;
-					#pragma omp simd
-					for( unsigned int b=0; b<bw; b++ )
-						cur[b] = ( cur[b] + c1*prv[b] ) * invd;
-				}
+			}
+			for( unsigned int j=1; j<ny2; j++ )
+			{
+				const double invd = 1.0 / dy2[j*ns2+s];
+				double* __restrict__ cur = col + (size_t)j*jjump2;
+				const double* __restrict__ prv = col + (size_t)(j-1)*jjump2;
+				#pragma omp simd
+				for( unsigned int b=0; b<bw; b++ )
+					cur[b] = ( cur[b] + c1*prv[b] ) * invd;
 			}
 			// back substitution
-			for( unsigned int si=0; si<nd2; si++ )
+			for( int j=(int)ny2-2; j>=0; j-- )
 			{
-				const unsigned int s = diff_subs2[si];
-				double* __restrict__ col = soa2 + s*nv2 + i_lo;
-				for( int j=(int)ny2-2; j>=0; j-- )
-				{
-					const double cy = cyf2[j*ns2+s];
-					double* __restrict__ cur = col + (size_t)j*jjump2;
-					const double* __restrict__ nxt = col + (size_t)(j+1)*jjump2;
-					#pragma omp simd
-					for( unsigned int b=0; b<bw; b++ )
-						cur[b] -= cy*nxt[b];
-				}
+				const double cy = cyf2[j*ns2+s];
+				double* __restrict__ cur = col + (size_t)j*jjump2;
+				const double* __restrict__ nxt = col + (size_t)(j+1)*jjump2;
+				#pragma omp simd
+				for( unsigned int b=0; b<bw; b++ )
+					cur[b] -= cy*nxt[b];
 			}
 		}
 

@@ -416,11 +416,16 @@ BioFVM_agent_container.o: ./BioFVM/BioFVM_agent_container.cpp
 BioFVM_mesh.o: ./BioFVM/BioFVM_mesh.cpp
 	$(CC) $(filter-out -O3,$(CFLAGS)) -O2 $(EXTRA_FLAGS) -c ./BioFVM/BioFVM_mesh.cpp
 
+# The LOD Thomas loops are latency-bound and sensitive to code alignment: depending on
+# link order the same code ran 2.43 s or 2.68 s (600 sim-min, env0, 1 thread). Aligning
+# loops/functions in the two hot objects pins it to the fast case.
+HOT_ALIGN := -falign-loops=64 -falign-functions=64
+
 BioFVM_microenvironment.o: ./BioFVM/BioFVM_microenvironment.cpp
-	$(COMPILE_COMMAND) -c ./BioFVM/BioFVM_microenvironment.cpp
+	$(COMPILE_COMMAND) $(HOT_ALIGN) -c ./BioFVM/BioFVM_microenvironment.cpp
 
 BioFVM_solvers.o: ./BioFVM/BioFVM_solvers.cpp
-	$(COMPILE_COMMAND) -c ./BioFVM/BioFVM_solvers.cpp
+	$(COMPILE_COMMAND) $(HOT_ALIGN) -c ./BioFVM/BioFVM_solvers.cpp
 
 # Dual-backend GPU solver. Default (classic) build compiles the .cu as plain C++
 # via g++ (-x c++) so no CUDA toolkit is needed. A future `gpu` target compiles
