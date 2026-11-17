@@ -34,6 +34,18 @@
 
 The time per step includes Python and observation building. Raw JSONs are in `results/physigym/`; summarise them with `tools/physigym_summ.py results/physigym`.
 
+### physigym, many envs at once (influx config, 1 thread per env, one process per CPU, 96 steps each)
+
+Throughput here is the rate of a synchronous vec-env: total steps divided by the wall time of the slowest env.
+
+| envs, CPUs | morning build `452b69e9` (steps/s) | current (steps/s) | ms/step per env (current) |
+|---|---|---|---|
+| 6, physical P-cores 0, 2, …, 10 | 36.5 | 68.1 | 85–89 |
+| **12, P-core threads 0–11** | 48.0 / 39.1 (noisy) | **73.4** | 155–164 |
+| 20, all CPUs | 41.5 | 62–67 | 182–299 (E-cores are the slow ones) |
+
+This is why `run.py` now defaults to `--num_envs 12 --rl_threads 0`. physigym places env *i* on CPU `rl_threads + i`, so these values put the envs on CPUs 0–11.
+
 ### Classic `project`, 2D (`configs/bench2d.xml`: env0 disc config, 63×63, 5 substrates, ~190 cells, 720 min, saves off; main-loop wall time, median of 5 interleaved runs)
 
 | build | s | vs baseline |

@@ -1529,14 +1529,19 @@ if __name__ == "__main__":
     parser.add_argument("--max_time_episode", type=float, default=7200.0)
     parser.add_argument("--learning_starts", type=int, default=5_000)
     parser.add_argument("--total_timesteps", type=int, default=int(5e5))
-    parser.add_argument("--rl_threads", type=int, default=4)
-    parser.add_argument("--num_envs", type=int, default=28)
+    # 12 envs x 1 thread on CPUs 0-11 (the P-cores of the i7-13800H): physigym puts
+    # env i on CPU rl_threads + i, so rl_threads=0 is what keeps them off the E-cores
+    # (12-19), where a step takes up to ~2x longer and stalls a synchronous step.
+    # Measured 73 gym steps/s vs 67 with 20 envs (exploration/perf_bench/REPORT.md).
+    parser.add_argument("--rl_threads", type=int, default=0)
+    parser.add_argument("--num_envs", type=int, default=12)
     parser.add_argument("--buffer_size", type=int, default=int(2e5))
     parser.add_argument(
         "--rb_on_gpu", default="false",
         help="true: replay states live on the GPU (no CPU gather); needs VRAM.",
     )
-    parser.add_argument("--batch_size_multiplier", type=int, default=64)
+    # batch = multiplier * num_envs; 149 * 12 = 1788 keeps it near the old 64 * 28 = 1792
+    parser.add_argument("--batch_size_multiplier", type=int, default=149)
     parser.add_argument("--num_loops", type=int, default=3)
     parser.add_argument("--policy_frequency", type=int, default=2)
     parser.add_argument("--target_network_frequency", type=int, default=1)
