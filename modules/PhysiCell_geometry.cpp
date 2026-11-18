@@ -372,7 +372,9 @@ bool load_cells_from_pugixml( pugi::xml_node root )
 	{
 		std::cout << "Loading cells from CSV file " << input_filename << " ... " << std::endl; 
 		load_cells_csv( input_filename );
-		system("sleep 1");
+		// upstream paused here with system("sleep 1") so the console output could be read.
+		// It changes no state, but cost 1 s of wall time on every physigym reset, and in a
+		// synchronous vec-env that second stalls all the other envs too.
 	}
 	else if( filetype == "matlab" || filetype == "mat" || filetype == "MAT" )
 	{
