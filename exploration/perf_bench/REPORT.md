@@ -8,6 +8,8 @@
 - **physigym (what training runs): 1.25× faster per gym step.** disc dosing 71.6 → 57.0 ms, C13 wall influx 80.4 → 64.3 ms.
 - **3D: 2.7× faster on 1 thread, 2.3× on 6 threads.** The 3D LOD solver never got the 2D rework. The classic 2D binary is 1.29–1.31× faster.
 
+The physigym image observations (`img_mc_*` modes) were sped up separately, 1.27–1.39× per gym step and bit-identical: see [IMAGE_OBSERVATIONS.md](IMAGE_OBSERVATIONS.md).
+
 ## What changed
 
 | # | Technique | Where | Classic 2D gain (cumulative) |
