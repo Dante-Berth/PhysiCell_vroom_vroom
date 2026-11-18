@@ -688,52 +688,51 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         df = self.df_alive
         return self.get_matrix(df=df)
 
+    def _voxel_centers(self):
+        """Voxel centers (N, 3) float64, in get_microenv order."""
+        if hasattr(physicell, "get_voxel_centers"):
+            return np.frombuffer(physicell.get_voxel_centers(), dtype=np.float64).reshape(-1, 3)
+        # extension built before get_voxel_centers existed
+        return np.asarray(physicell.get_microenv(self.substrate_unique[0]))[:, :3]
+
+    def _voxel_pixels(self):
+        """Flat pixel index (x_bin * size_y + y_bin) of every voxel, in get_microenv order."""
+        size_x = self.kwargs["img_mc_grid_size_x"]
+        size_y = self.kwargs["img_mc_grid_size_y"]
+        xyz = self._voxel_centers()
+        x_bin = ((xyz[:, 0] - self.x_min) / (self.width) * (size_x - 1)).astype(int)
+        y_bin = ((xyz[:, 1] - self.y_min) / (self.height) * (size_y - 1)).astype(int)
+        x_bin = x_bin.clip(0, size_x - 1)
+        y_bin = y_bin.clip(0, size_y - 1)
+        return x_bin * size_y + y_bin
+
+    def _substrate_conc(self, s_subs):
+        """Concentration of one substrate in every voxel (float64, get_microenv order)."""
+        if hasattr(physicell, "get_microenv_conc"):
+            return np.frombuffer(physicell.get_microenv_conc(s_subs), dtype=np.float64)
+        return np.asarray(physicell.get_microenv(s_subs))[:, -1]
+
     def get_matrix_substrates(self):
-        self.df_subs = None
-        for s_subs in self.substrate_unique:
-            df_subs = pd.DataFrame(
-                physicell.get_microenv(s_subs), columns=["x", "y", "z", s_subs]
-            )
-            if self.df_subs is None:
-                self.df_subs = df_subs
-            else:
-                self.df_subs = pd.merge(self.df_subs, df_subs, on=["x", "y", "z"])
-        # discretize
-        self.df_subs["x_bin"] = (
-            (
-                (self.df_subs["x"] - self.x_min)
-                / (self.width)
-                * (self.kwargs["img_mc_grid_size_x"] - 1)
-            )
-            .astype(int)
-            .clip(0, self.kwargs["img_mc_grid_size_x"] - 1)
-        )
-        self.df_subs["y_bin"] = (
-            (
-                (self.df_subs["y"] - self.y_min)
-                / (self.height)
-                * (self.kwargs["img_mc_grid_size_y"] - 1)
-            )
-            .astype(int)
-            .clip(0, self.kwargs["img_mc_grid_size_y"] - 1)
-        )
+        """Max concentration of each substrate per pixel, as uint8 (n_subs, size_x, size_y).
 
-        grouped = self.df_subs.groupby(["x_bin", "y_bin"])[self.substrate_unique].max()
-
-        # initialize image
-        image = np.zeros(
-            (
-                len(self.substrate_unique),
-                self.kwargs["img_mc_grid_size_x"],
-                self.kwargs["img_mc_grid_size_y"],
-            ),
-            dtype=np.float32,
+        Same pixels as the former pandas merge + groupby(...).max(): same float64 binning,
+        and fmax skips NaN like pandas does. Pixels without a voxel stay 0.
+        """
+        size_x = self.kwargs["img_mc_grid_size_x"]
+        size_y = self.kwargs["img_mc_grid_size_y"]
+        pixel = self._voxel_pixels()
+        order = np.argsort(pixel, kind="stable")
+        pixel_sorted = pixel[order]
+        starts = np.flatnonzero(
+            np.concatenate(([True], pixel_sorted[1:] != pixel_sorted[:-1]))
         )
+        pixel_ids = pixel_sorted[starts]
 
-        # fill image
-        for i, subs in enumerate(self.substrate_unique):
-            for (x_bin, y_bin), value in grouped[subs].items():
-                image[i, x_bin, y_bin] = value
+        image = np.zeros((len(self.substrate_unique), size_x * size_y), dtype=np.float32)
+        for i, s_subs in enumerate(self.substrate_unique):
+            conc = self._substrate_conc(s_subs)
+            image[i, pixel_ids] = np.fmax.reduceat(conc[order], starts)
+        image = image.reshape(len(self.substrate_unique), size_x, size_y)
 
         return ski.util.img_as_ubyte(np.clip(image, 0, 1))
 
@@ -748,14 +747,9 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
           - Channel 1: M2 macrophages (pro-tumoral dominant)
         """
         # ── fetch substrate voxel positions and concentrations ─────
-        pro = np.asarray(
-            physicell.get_microenv("pro_tumoral_factor")
-        )  # (N,4): x,y,z,conc
-        anti = np.asarray(physicell.get_microenv("anti_tumoral_factor"))  # (N,4)
-
-        voxel_xy = pro[:, :2]  # (N, 2)  x,y positions
-        pro_conc = pro[:, -1]  # (N,)
-        anti_conc = anti[:, -1]  # (N,)
+        voxel_xy = self._voxel_centers()[:, :2]  # (N, 2)  x,y positions
+        pro_conc = self._substrate_conc("pro_tumoral_factor")  # (N,)
+        anti_conc = self._substrate_conc("anti_tumoral_factor")  # (N,)
 
         tree = cKDTree(voxel_xy)
 

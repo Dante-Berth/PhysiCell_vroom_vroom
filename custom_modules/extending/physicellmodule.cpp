@@ -796,6 +796,47 @@ static PyObject* physicell_get_microenv(PyObject *self, PyObject *args) {
 }
 
 
+// extended Python C++ function get_microenv_conc
+// One substrate's concentration in every voxel, as the raw bytes of a float64 array
+// (voxel order of get_microenv). np.frombuffer reads it without building Python floats.
+static PyObject* physicell_get_microenv_conc(PyObject *self, PyObject *args) {
+    const char *substrate;
+    if (! PyArg_ParseTuple(args, "s", &substrate)) {
+        return NULL;
+    }
+    int subsindex = microenvironment.find_density_index(substrate);
+    if (subsindex < 0) {
+        char error[1024];
+        snprintf(error, sizeof(error), "Error: unknown substrate! %s", substrate);
+        PyErr_SetString(PyExc_KeyError, error);
+        return NULL;
+    }
+    Py_ssize_t voxel_count = microenvironment.number_of_voxels();
+    PyObject *pBytes = PyBytes_FromStringAndSize(NULL, voxel_count * (Py_ssize_t)sizeof(double));
+    if (pBytes == NULL) { return NULL; }
+    double *out = (double*) PyBytes_AS_STRING(pBytes);
+    for (Py_ssize_t n=0; n < voxel_count; n++) {
+        out[n] = microenvironment(n)[subsindex];
+    }
+    return pBytes;
+}
+
+
+// extended Python C++ function get_voxel_centers
+// Voxel centers as the raw bytes of a (voxel_count, 3) float64 array, same order as get_microenv.
+static PyObject* physicell_get_voxel_centers(PyObject *self, PyObject *args) {
+    Py_ssize_t voxel_count = microenvironment.number_of_voxels();
+    PyObject *pBytes = PyBytes_FromStringAndSize(NULL, 3 * voxel_count * (Py_ssize_t)sizeof(double));
+    if (pBytes == NULL) { return NULL; }
+    double *out = (double*) PyBytes_AS_STRING(pBytes);
+    for (Py_ssize_t n=0; n < voxel_count; n++) {
+        const std::vector<double>& c = microenvironment.mesh.voxels[n].center;
+        out[3*n] = c[0]; out[3*n+1] = c[1]; out[3*n+2] = c[2];
+    }
+    return pBytes;
+}
+
+
 // extended Python C++ function system
 static PyObject* physicell_system(PyObject *self, PyObject *args) {
     // variables
@@ -848,6 +889,10 @@ static struct PyMethodDef ExtendpyMethods[] = {
     {"get_microenv", physicell_get_microenv, METH_VARARGS,
      "input:\n    substrate name (string)\n\noutput:\n    values (list of list of floats).\n\nrun:\n    from extending import physicell\n    physicell.get_microenv('my_substrate')\n\ndescription:\n    function to recall a voxel center coordinates and substrate concentration."
     },
+    {"get_microenv_conc", physicell_get_microenv_conc, METH_VARARGS,
+     "input:\n    substrate name (string)\n\noutput:\n    bytes: float64 concentration per voxel (np.frombuffer).\n\ndescription:\n    fast variant of get_microenv for the concentration column only."},
+    {"get_voxel_centers", physicell_get_voxel_centers, METH_NOARGS,
+     "input:\n    none\n\noutput:\n    bytes: float64 (voxel_count, 3) voxel centers (np.frombuffer).\n\ndescription:\n    voxel centers in get_microenv order."},
     {"system", physicell_system, METH_VARARGS, "execute a shell command."},
     /*{NULL, NULL, 0, NULL}  // Sentinel */
 };
