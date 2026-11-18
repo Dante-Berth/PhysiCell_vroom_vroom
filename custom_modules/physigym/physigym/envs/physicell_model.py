@@ -484,7 +484,7 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         y_range = self.y_max - self.y_min + 1e-8
 
         for i, s_subs in enumerate(self.substrate_unique):
-            microenv = np.asarray(physicell.get_microenv(s_subs))
+            microenv = self._microenv_array(s_subs)
             # columns: x, y, z, concentration
             x = (microenv[:, 0] - self.x_min) / x_range
             y = (microenv[:, 1] - self.y_min) / y_range
@@ -538,16 +538,14 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         norm_factor = self.kwargs["normalization_factor"]
 
         # ── fetch substrate voxel positions once ─────────────────
-        pro = np.asarray(
-            physicell.get_microenv("pro_tumoral_factor")
-        )  # (N,4): x,y,z,conc
-        anti = np.asarray(physicell.get_microenv("anti_tumoral_factor"))  # (N,4)
+        pro = self._microenv_array("pro_tumoral_factor")  # (N,4): x,y,z,conc
+        anti = self._microenv_array("anti_tumoral_factor")  # (N,4)
 
         voxel_xy = pro[:, :2]  # (N, 2)  x,y positions
         pro_conc = pro[:, -1]  # (N,)
         anti_conc = anti[:, -1]  # (N,)
 
-        tree = cKDTree(voxel_xy)
+        tree = self._voxel_xy_tree(voxel_xy)
 
         # ── classify each alive macrophage ────────────────────────
         df_mac = self.df_alive[self.df_alive["type"] == "macrophage"]
@@ -604,9 +602,9 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         tum_xy = df_tum[["x", "y"]].to_numpy()
 
         # ── classify macrophages M1/M2 (same rule as the env's scalars) ──────
-        pro = np.asarray(physicell.get_microenv("pro_tumoral_factor"))  # (N,4)
-        anti = np.asarray(physicell.get_microenv("anti_tumoral_factor"))
-        vtree = cKDTree(pro[:, :2])
+        pro = self._microenv_array("pro_tumoral_factor")  # (N,4)
+        anti = self._microenv_array("anti_tumoral_factor")
+        vtree = self._voxel_xy_tree(pro[:, :2])
         _, nearest = vtree.query(mac_xy)
         is_M2 = pro[:, -1][nearest] > anti[:, -1][nearest]
         if not is_M2.any():
@@ -639,46 +637,38 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         a_substrate = np.zeros(self.substrate_count, dtype=np.float32)
 
         for i, s_subs in enumerate(self.substrate_unique):
-            microenv = np.asarray(physicell.get_microenv(s_subs))
+            microenv = self._microenv_array(s_subs)
             values = microenv[:, -1]  # substrate column
             a_substrate[i] = np.max(values)
 
         return a_substrate
 
     def get_matrix(self, df):
-        cell_type_indices = df["type"].map(self.cell_type_to_id).to_numpy()
+        """Cell count per type and pixel, scaled by the pixel area, as uint8 (n_types, size_x, size_y).
+
+        Plain numpy on the DataFrame columns: the same float64 binning, float32 counting and
+        scaling as the former pandas version, without per-operation pandas overhead.
+        """
+        size_x = self.kwargs["img_mc_grid_size_x"]
+        size_y = self.kwargs["img_mc_grid_size_y"]
+        cell_type_to_id = self.cell_type_to_id
+        cell_type_indices = np.fromiter(
+            (cell_type_to_id[s_type] for s_type in df["type"].to_numpy()),
+            dtype=np.int64,
+            count=len(df),
+        )
         # discretize
-        x_bin = (
-            (df["x"] - self.x_min)
-            / (self.width)
-            * (self.kwargs["img_mc_grid_size_x"] - 1)
-        ).astype(int)
-        y_bin = (
-            (df["y"] - self.y_min)
-            / (self.height)
-            * (self.kwargs["img_mc_grid_size_y"] - 1)
-        ).astype(int)
+        x_bin = ((df["x"].to_numpy() - self.x_min) / (self.width) * (size_x - 1)).astype(int)
+        y_bin = ((df["y"].to_numpy() - self.y_min) / (self.height) * (size_y - 1)).astype(int)
 
-        # FIXED: clip to size - 1 (e.g., 63, not 64)
-        x_bin = np.clip(x_bin, 0, self.kwargs["img_mc_grid_size_x"] - 1)
-        y_bin = np.clip(y_bin, 0, self.kwargs["img_mc_grid_size_y"] - 1)
+        # clip to size - 1 (e.g., 63, not 64)
+        x_bin = np.clip(x_bin, 0, size_x - 1)
+        y_bin = np.clip(y_bin, 0, size_y - 1)
 
-        # get numpy array
-        image = np.zeros(
-            shape=(
-                self.cell_type_count,
-                self.kwargs["img_mc_grid_size_x"],
-                self.kwargs["img_mc_grid_size_y"],
-            ),
-            dtype=np.float32,
-        )
-        np.add.at(
-            image,
-            (cell_type_indices, x_bin, y_bin),
-            1,
-        )
+        image = np.zeros(shape=(self.cell_type_count, size_x, size_y), dtype=np.float32)
+        np.add.at(image, (cell_type_indices, x_bin, y_bin), 1)
 
-        # FIXED: Prevent floats > 1.0 from crashing ski.util.img_as_ubyte
+        # prevent floats > 1.0 from crashing ski.util.img_as_ubyte
         scaled_image = image / (self.ratio_img_mc_size_x * self.ratio_img_mc_size_y)
         clipped_image = np.clip(scaled_image, 0.0, 1.0)
 
@@ -694,6 +684,26 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
             return np.frombuffer(physicell.get_voxel_centers(), dtype=np.float64).reshape(-1, 3)
         # extension built before get_voxel_centers existed
         return np.asarray(physicell.get_microenv(self.substrate_unique[0]))[:, :3]
+
+    def _microenv_array(self, s_subs):
+        """(N, 4) float64 [x, y, z, conc] per voxel: the same array as
+        np.asarray(physicell.get_microenv(s_subs)), without the Python list round trip."""
+        if hasattr(physicell, "get_microenv_conc"):
+            return np.column_stack((self._voxel_centers(), self._substrate_conc(s_subs)))
+        return np.asarray(physicell.get_microenv(s_subs))
+
+    def _voxel_xy_tree(self, voxel_xy):
+        """cKDTree over the voxel (x, y) centers, rebuilt only when the mesh changes.
+
+        The mesh is fixed within a run, so the tree (and every nearest-voxel query) is the
+        same as building it anew from the same points on each call.
+        """
+        key = np.ascontiguousarray(voxel_xy).tobytes()
+        cache = getattr(self, "_voxel_tree_cache", None)
+        if cache is None or cache[0] != key:
+            cache = (key, cKDTree(voxel_xy))
+            self._voxel_tree_cache = cache
+        return cache[1]
 
     def _voxel_pixels(self):
         """Flat pixel index (x_bin * size_y + y_bin) of every voxel, in get_microenv order."""
@@ -751,7 +761,7 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         pro_conc = self._substrate_conc("pro_tumoral_factor")  # (N,)
         anti_conc = self._substrate_conc("anti_tumoral_factor")  # (N,)
 
-        tree = cKDTree(voxel_xy)
+        tree = self._voxel_xy_tree(voxel_xy)
 
         # ── initialize image for M1 and M2 ────────────────────────
         image = np.zeros(
@@ -833,7 +843,7 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         y_range = self.y_max - self.y_min + 1e-8
 
         for i, s_subs in enumerate(self.substrate_unique):
-            microenv = np.asarray(physicell.get_microenv(s_subs))
+            microenv = self._microenv_array(s_subs)
             base_idx = i * k_clusters * features_per_cluster
 
             x = (microenv[:, 0] - self.x_min) / x_range
@@ -1019,9 +1029,9 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         df_mac = self.df_alive[self.df_alive["type"] == "macrophage"]
         mac_is_m2 = np.zeros(len(df_mac), dtype=bool)
         if len(df_mac) > 0:
-            pro = np.asarray(physicell.get_microenv("pro_tumoral_factor"))
-            anti = np.asarray(physicell.get_microenv("anti_tumoral_factor"))
-            tree = cKDTree(pro[:, :2])
+            pro = self._microenv_array("pro_tumoral_factor")
+            anti = self._microenv_array("anti_tumoral_factor")
+            tree = self._voxel_xy_tree(pro[:, :2])
             _, nearest = tree.query(df_mac[["x", "y"]].to_numpy())
             mac_is_m2 = pro[:, -1][nearest] > anti[:, -1][nearest]
 
@@ -1168,7 +1178,7 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         # ── Pre-compute substrate microenv arrays + KDTree once ──
         sub_arrays = {}
         for s_subs in self.substrate_unique:
-            me = np.asarray(physicell.get_microenv(s_subs))
+            me = self._microenv_array(s_subs)
             xn = (me[:, 0] - self.x_min) / x_range
             yn = (me[:, 1] - self.y_min) / y_range
             tree = cKDTree(np.column_stack((xn, yn)))
@@ -1336,7 +1346,7 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         subs_grid = np.zeros((n_subs, n, n), dtype=np.float32)
         counts = np.zeros((n, n), dtype=np.float32)
         for i, s_subs in enumerate(self.substrate_unique):
-            microenv = np.asarray(physicell.get_microenv(s_subs))
+            microenv = self._microenv_array(s_subs)
             x = microenv[:, 0]
             y = microenv[:, 1]
             conc = microenv[:, -1]
