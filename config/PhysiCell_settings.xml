@@ -415,7 +415,7 @@
                             <normalize_each_gradient>false</normalize_each_gradient>
                             <chemotactic_sensitivities>
                                 <chemotactic_sensitivity substrate="anti_tumoral_factor">0.3</chemotactic_sensitivity>
-                                <chemotactic_sensitivity substrate="pro_tumoral_factor">-1.5e-1</chemotactic_sensitivity>
+                                <chemotactic_sensitivity substrate="pro_tumoral_factor">0</chemotactic_sensitivity>
                                 <chemotactic_sensitivity substrate="drug_1">0.0</chemotactic_sensitivity>
                                 <chemotactic_sensitivity substrate="tumor_molecule">0.0</chemotactic_sensitivity>
                                 <chemotactic_sensitivity substrate="cytokine">0.0</chemotactic_sensitivity>
@@ -583,8 +583,8 @@
                             <enabled>false</enabled>
                             <normalize_each_gradient>true</normalize_each_gradient>
                             <chemotactic_sensitivities>
-                                <chemotactic_sensitivity substrate="anti_tumoral_factor">0.0</chemotactic_sensitivity>
-                                <chemotactic_sensitivity substrate="pro_tumoral_factor">0.0</chemotactic_sensitivity>
+                                <chemotactic_sensitivity substrate="anti_tumoral_factor">0.3</chemotactic_sensitivity>
+                                <chemotactic_sensitivity substrate="pro_tumoral_factor">-1.5e-1</chemotactic_sensitivity>
                                 <chemotactic_sensitivity substrate="drug_1">0.0</chemotactic_sensitivity>
                                 <chemotactic_sensitivity substrate="tumor_molecule">0.0</chemotactic_sensitivity>
                                 <chemotactic_sensitivity substrate="cytokine">0.0</chemotactic_sensitivity>
