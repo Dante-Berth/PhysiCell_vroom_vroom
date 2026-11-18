@@ -33,6 +33,21 @@ _log_counter = itertools.count(0)
 # --------------------------------------------------------------
 # Helper: convert dict-of-arrays → PyG Batch (same as your original)
 # --------------------------------------------------------------
+def _random_shift(x, pad):
+    """DrQ: replicate-pad by `pad`, then random-crop back, independently per sample."""
+    import torch.nn.functional as _F
+    n, _, h, w = x.shape
+    xp = _F.pad(x.float(), (pad,) * 4, mode="replicate")
+    ix = torch.randint(0, 2 * pad + 1, (n,), device=x.device)
+    iy = torch.randint(0, 2 * pad + 1, (n,), device=x.device)
+    ar = torch.arange(h, device=x.device)
+    aw = torch.arange(w, device=x.device)
+    rows = (iy[:, None] + ar[None, :])[:, :, None].expand(n, h, w)
+    cols = (ix[:, None] + aw[None, :])[:, None, :].expand(n, h, w)
+    b = torch.arange(n, device=x.device)[:, None, None].expand(n, h, w)
+    return xp.permute(0, 2, 3, 1)[b, rows, cols].permute(0, 3, 1, 2).to(x.dtype)
+
+
 def obs_to_pyg(obs_dict, device):
     graphs = []
     B = obs_dict["node_features"].shape[0]
@@ -90,6 +105,20 @@ def actor_process(
 
     env_info_queue.put(d_arg_env)
 
+    # Pin the actor's CPU inference to the cores the env workers leave free, with 2 torch
+    # threads. Unpinned, it spread over ~14 cores and starved the simulation workers (sureli,
+    # 2026-11-17). Env i runs on CPUs rl_threads + i*tpe .. (vectorized.assign_cpu_affinity),
+    # so the free cores are 0..rl_threads-1, or the ones after the last env when rl_threads = 0.
+    _vec = d_arg.get("vectorization", {})
+    _rl, _n, _tot = int(_vec.get("rl_threads", 0)), int(_vec.get("num_envs", 1)), os.cpu_count() or 1
+    _tpe = max(1, (_tot - _rl) // max(1, _n))
+    _actor_cores = set(range(_rl)) if _rl > 0 else set(range(min(_tot, _n * _tpe), _tot))
+    if _actor_cores:
+        try:
+            os.sched_setaffinity(0, _actor_cores)
+        except OSError:
+            pass
+    torch.set_num_threads(2)
     actor_local = Actor(
         d_arg_env, d_arg.get("neural_architecture_image", "impala")
     ).cpu()
@@ -356,6 +385,20 @@ def actor_process_async(
     }
     env_info_queue.put(d_arg_env)
 
+    # Pin the actor's CPU inference to the cores the env workers leave free, with 2 torch
+    # threads. Unpinned, it spread over ~14 cores and starved the simulation workers (sureli,
+    # 2026-11-17). Env i runs on CPUs rl_threads + i*tpe .. (vectorized.assign_cpu_affinity),
+    # so the free cores are 0..rl_threads-1, or the ones after the last env when rl_threads = 0.
+    _vec = d_arg.get("vectorization", {})
+    _rl, _n, _tot = int(_vec.get("rl_threads", 0)), int(_vec.get("num_envs", 1)), os.cpu_count() or 1
+    _tpe = max(1, (_tot - _rl) // max(1, _n))
+    _actor_cores = set(range(_rl)) if _rl > 0 else set(range(min(_tot, _n * _tpe), _tot))
+    if _actor_cores:
+        try:
+            os.sched_setaffinity(0, _actor_cores)
+        except OSError:
+            pass
+    torch.set_num_threads(2)
     actor_local = Actor(
         d_arg_env, d_arg.get("neural_architecture_image", "impala")
     ).cpu()
@@ -985,10 +1028,14 @@ def run_async_sac(d_arg):
     qf1_target = deepcopy(qf1).to(device)
     qf2_target = deepcopy(qf2).to(device)
 
-    q_optimizer = optim.Adam(
-        list(qf1.parameters()) + list(qf2.parameters()),
-        lr=d_arg["rl"]["q_lr"],
-    )
+    _qparams = list(qf1.parameters()) + list(qf2.parameters())
+    if d_arg["rl"].get("q_weight_decay", 0.0) > 0:
+        q_optimizer = optim.AdamW(
+            _qparams, lr=d_arg["rl"]["q_lr"],
+            weight_decay=d_arg["rl"]["q_weight_decay"],
+        )
+    else:
+        q_optimizer = optim.Adam(_qparams, lr=d_arg["rl"]["q_lr"])
     actor_optimizer = optim.Adam(actor.parameters(), lr=d_arg["rl"]["policy_lr"])
 
     if d_arg["rl"]["autotune"]:
@@ -1110,6 +1157,8 @@ def run_async_sac(d_arg):
             raise
 
     tau = d_arg["rl"]["tau"]
+    import math
+    _rs = None  # reward scale, fitted/read at the first gradient update
     total_timesteps = d_arg["rl"]["total_timesteps"]
     learning_starts = d_arg["rl"]["learning_starts"]
     batch_size = d_arg["rl"]["batch_size"]
@@ -1252,7 +1301,7 @@ def run_async_sac(d_arg):
                     running = 0.0
                     for t in reversed(range(T)):
                         running = rewards_ep[t] + gamma * running
-                        mc_returns[t] = running
+                        mc_returns[t] = running * (_rs or 1.0)  # Q is in scaled units
 
                     is_graph = d_arg_env["is_graph"]
                     q_errors = []
@@ -1353,9 +1402,28 @@ def run_async_sac(d_arg):
 
                 next_state = batch["next_state"]
                 state = batch["state"]
+                _sh = d_arg["rl"].get("aug_shift", 0)
+                if _sh > 0 and state.dim() == 4:  # DrQ random shift (images only)
+                    state = _random_shift(state, _sh)
+                    next_state = _random_shift(next_state, _sh)
+                if d_arg["rl"].get("q_lr_decay", False):
+                    _f = 0.1 + 0.45 * (1 + math.cos(math.pi * min(1.0, drained / total_timesteps)))
+                    for _g in q_optimizer.param_groups:
+                        _g["lr"] = d_arg["rl"]["q_lr"] * _f
                 action = batch["action"]
                 done = batch["done"]
                 reward = batch["reward"]
+                if _rs is None:
+                    _rm = str(d_arg["rl"].get("reward_scale", "0"))
+                    if _rm == "auto":
+                        with drain_lock:
+                            _rr = torch.cat([rb.sample()["reward"].flatten() for _ in range(10)])
+                        _rs = 1.0 / max(_rr.std().item(), 1e-6)
+                        print(f"[reward_scale] auto: std(r)={1.0/_rs:.4g} -> scale {_rs:.4g}")
+                    else:
+                        _rs = float(_rm) if float(_rm) > 0 else 1.0
+                        print(f"[reward_scale] fixed {_rs:.4g}")
+                reward = reward * _rs
 
                 with torch.no_grad():
                     next_actions, next_log_pi, _ = actor.get_action(next_state)
@@ -1439,6 +1507,9 @@ def run_async_sac(d_arg):
                             "charts/qf_grad_norm": float(qf_grad_norm),
                             "charts/entropy": (-_lp).mean().item(),
                             "charts/done_frac": _dm.float().mean().item(),
+                            "charts/reward_scale": _rs,
+                            "charts/reward_mean": reward.mean().item(),
+                            "charts/reward_std": reward.std().item(),
                         }
                         if _dm.any():
                             _extra["charts/td_rmse_done"] = (
@@ -1570,6 +1641,12 @@ if __name__ == "__main__":
         help="Critic gradient-norm clip. 0 = off (the norm is still logged).",
     )
     parser.add_argument("--q_lr", type=float, default=3e-4)
+    parser.add_argument("--tau", type=float, default=0.005)
+    parser.add_argument("--q_weight_decay", type=float, default=0.0)
+    parser.add_argument("--q_lr_decay", default="false")
+    parser.add_argument("--aug_shift", type=int, default=0)
+    parser.add_argument("--reward_scale", default="0", help="0 off | float | auto")
+    parser.add_argument("--gamma", type=float, default=0.99)
     parser.add_argument(
         "--alpha_init",
         type=float,
@@ -1797,7 +1874,11 @@ if __name__ == "__main__":
         "resume_path": args.resume,
         "autotune": True,
         "alpha": 0.05,
-        "tau": 0.005,
+        "tau": args.tau,
+        "q_weight_decay": args.q_weight_decay,
+        "q_lr_decay": str(args.q_lr_decay).lower().startswith("t"),
+        "aug_shift": args.aug_shift,
+        "reward_scale": args.reward_scale,
         "q_lr": args.q_lr,
         "alpha_init": args.alpha_init,
         "huber": str(args.huber).lower().startswith("t"),
@@ -1805,7 +1886,7 @@ if __name__ == "__main__":
         "bootstrap_truncation": str(args.bootstrap_truncation).lower().startswith("t"),
         "standardise_obs": str(args.standardise_obs).lower().startswith("t"),
         "policy_lr": 3e-4,
-        "gamma": 0.99,
+        "gamma": args.gamma,
     }
 
     d_arg_vect = {
