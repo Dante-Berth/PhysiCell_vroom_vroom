@@ -3383,32 +3383,24 @@ void Cell::detach_cell_as_spring( Cell* pRemoveMe )
 
 void Cell::remove_self_from_all_neighbors( void )
 {
-	Cell* pCell = this; 
-	// go through all neighbors (pN) of this (pC)
-
-	for( int j = 0 ; j < pCell->state.neighbors.size(); j++ )
+	// Neighbour lists are not symmetric: a cell lists the cells inside its own
+	// interaction range, which depends on its radius and type (is_neighbor_voxel,
+	// add_potentials). So a cell X can list this cell while this cell does not list X.
+	// Upstream only cleaned the lists of this cell's own neighbours, which left a
+	// dangling pointer in X until X's next velocity update. Anything that read X's list
+	// before that (cell-cell interactions, contact signals, or deleting X, which
+	// dereferences every pointer in X's list) touched freed memory and could segfault.
+	// Removing this cell from every list keeps all lists free of deleted cells, so the
+	// pointers in this->state.neighbors are never dangling either.
+	// Cost: one pass over all neighbour lists per deleted cell.
+	Cell* pCell = this;
+	for( size_t n = 0; n < (*all_cells).size(); n++ )
 	{
-	 	Cell* pN = pCell->state.neighbors[j]; 
-
-		// for each pN, remove pC from list of neighbors 
-			// find pC in neighbors 
-
-
-			auto SearchResult = std::find( 
-				pN->state.neighbors.begin(),pN->state.neighbors.end(),pCell );  		
-
-			// if pC is indeed found, remove it  
-			// erase pC from neighbors 
-			if( SearchResult != pN->state.neighbors.end() )
-			{
-				// if the target is found, set the appropriate rate 
-				pN->state.neighbors.erase( SearchResult ); 
-			}
-			else
-			{ /* future error message */  }
+		std::vector<Cell*>& nb = (*all_cells)[n]->state.neighbors;
+		nb.erase( std::remove( nb.begin(), nb.end(), pCell ), nb.end() );
 	}
 
-	return; 
+	return;
 }
 
 void Cell::remove_all_attached_cells( void )
