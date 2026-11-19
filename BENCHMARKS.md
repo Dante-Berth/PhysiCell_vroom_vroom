@@ -1,110 +1,117 @@
-# BioFVM acceleration — benchmarking & correctness
+# Speedups, benchmarks and correctness
 
-This fork accelerates BioFVM (PhysiCell's diffusion solver). The guiding rule:
-**an acceleration is only valid if it produces the same results as the reference.**
-So every speed comparison has a matching correctness check.
+This fork speeds up PhysiCell, BioFVM (its diffusion solver) and the physigym observation code. The rule:
+**a speedup only counts if it gives the same results as the reference.** Every speed number below has a
+matching correctness check, bit-for-bit wherever the table says "identical".
 
-## The reference vs. accelerated layout
+Details live in two files:
+- [exploration/perf_bench/REPORT.md](exploration/perf_bench/REPORT.md): the 2026-11 work (techniques, every table, how to reproduce).
+- [docs/dev-notes/HISTORY.md](docs/dev-notes/HISTORY.md): the 2026-05 to 07 work (CPU BioFVM rewrite, the `make verify` bug hunt, CUDA port).
+
+GPU runbook: [BioFVM/CUDA_GPU_NOTES.md](BioFVM/CUDA_GPU_NOTES.md). New machine: [docs/dev-notes/SETUP.md](docs/dev-notes/SETUP.md).
+
+## What got faster
+
+Measured on an i7-13800H, physigym env with the disc dose (63×63, 5 substrates), 1 thread pinned to a P-core
+unless stated. "Step" is one gym step (15 simulated minutes), including Python and observation building.
+
+| when | what | effect | correctness |
+|---|---|---|---|
+| 2026-05/06 | BioFVM CPU: SoA layout, flat Thomas coefficients, compact D>0 / D=0 lists, lazy AoS↔SoA sync, fused secretion | classic run 16.6 → 10.2 s (1.63×, 1 thread); physigym random policy 215 → 52 ms/step at 8 threads (4.1×) | `make verify` PASS (5e-14), same cell counts |
+| 2026-06 | CUDA GPU-resident diffusion (dual backend, CPU fallback) | only large 3D grids: 1.1× @256K, 1.6× @2M, 2.0× @4M voxels vs 32-thread CPU | 0.000e+00 vs CPU solver |
+| 2026-11 part 1 | LOD_2D sweeps vectorised, Dirichlet voxel cache, contiguous D=0 decay, gradient loop | 110.9 → 70.7 ms/step (1.57×) | 10 episodes, every step identical |
+| 2026-11 part 2 | by-ref hot calls, exact mechanics pre-filter, fused x-sweep, 3D LOD vectorised | 71.6 → 57.0 ms/step (1.26×); 3D 2.7× (1 thread) / 2.3× (6 threads) | 10 episodes + all classic 2D/3D outputs byte-identical |
+| 2026-11 part 3 | observations: raw-buffer substrate getters, numpy binning, cached KD-tree | image modes 67.2 → 51.0 ms/step (1.27–1.39×); scalar modes ~57 → ~49 ms | 0 / 30.7 M pixels differ, episode hashes identical |
+| 2026-11 part 4 | removed the 1 s sleep after loading cells; fixed two neighbour-list use-after-free crashes (reset and mid-episode) | reset 1030 → 11–24 ms | 97/97 step hashes, AddressSanitizer clean |
+
+**Net, one env:** 110.9 ms → ~49 ms per gym step since 2026-11-17 (~2.3×). ~49 ms of that is now the C++
+simulation step: diffusion ~57%, mechanics ~12%, gradients ~8%. Observation building is 0.4–1.4 ms.
+**Many envs:** 12 envs on the P-core threads, influx config: 37.7 → 58.0 → 73.4 gym steps/s (before part 1,
+after part 1, after part 2). `run.py` therefore defaults to `--num_envs 12 --rl_threads 0`. Envs on E-cores
+run ~1.6× slower and set the pace of a synchronous vec-env.
+
+The part 3 observation code is also in the PhysiGym repo models (mock-simulator check only, see REPORT.md part 3).
+
+## Known limits
+
+- **Bit-identity holds at 1 OpenMP thread.** With more threads, BioFVM's multi-cell-per-voxel secretion is
+  order-dependent, even in upstream PhysiCell.
+- **FMA contraction and `-mfpmath=both`.** GCC contracts `a += c*b` to FMA; identity claims hold only under the
+  same flags. `-mfpmath=both` puts some scalar ops on x87, so unrelated code changes can flip 1 ulp. That is why
+  PGO was rejected and LTO was not adopted. Switching to `-mfpmath=sse` would fix it, at the cost of one change
+  of results versus old runs.
+- **Opt-in, not identical:** `BIOFVM_LOD_RECIPROCAL=1` (1.67–1.74× in part 1) and a larger `dt_diffusion`
+  (see [exploration/speedup_notes.md](exploration/speedup_notes.md) §5). Both change trajectories; check return
+  distributions over many seeds before using them.
+- **Mechanics is O(N²) in this model:** the 30 µm mechanics voxel covers the whole 63 µm domain.
+
+## Reference and accelerated trees
 
 | Tree | Role |
 |------|------|
-| `BioFVM copy/` | **Original / reference** BioFVM, untouched. The ground truth. *(Untracked on purpose — it's a local reference copy. Keep a pristine copy here to diff against.)* |
-| `BioFVM/` | **Accelerated** BioFVM: CPU optimizations (SoA layout, flattened Thomas coeffs, OpenMP) **plus** the dual-backend GPU-resident solver. |
+| `BioFVM copy/` | **Original / reference** BioFVM, untouched. *(Untracked on purpose: a local reference copy to diff against.)* |
+| `BioFVM/` | **Accelerated** BioFVM: CPU optimizations plus the dual-backend GPU solver. |
 
-There are two independent acceleration axes, each with its own comparison:
+The `*_baseline.cpp` files in `BioFVM/` are the original algorithm compiled against the *current* header
+(same ABI), so the original and optimized builds link against the same core objects.
 
-### Axis 1 — CPU optimizations: original vs optimized
-- Original build: `project_orig` (compiled from `BioFVM copy/`, -O2, original algorithm).
-- Optimized build: `project_opt` (compiled from `BioFVM/`).
-- The `*_baseline.cpp` files in `BioFVM/` are the original algorithm compiled against
-  the *current* header (same ABI) — used so the two builds are link-compatible.
+## Commands
 
+**BioFVM CPU, original vs optimized:**
 ```
-make benchmark        # wall-time: project_orig vs project_opt on one episode
-make verify           # CORRECTNESS: same run, diff the output fields (see below)
+make benchmark        # wall time: project_orig vs project_opt on one episode
+make verify           # correctness: same run, diff the output fields (pinned to 1 thread)
 ```
 
-### Axis 2 — GPU port: CPU solver vs CUDA solver
-The GPU solver is dual-backend: real CUDA via `nvcc`, identical OpenMP fallback
-otherwise (so it is correct and testable on a CPU-only machine). See
-`BioFVM/CUDA_GPU_NOTES.md`.
-
+**GPU:**
 ```
 make test-cuda              # unit: kernel vs independent reference Thomas solver
 make test-cuda-integration  # engine: diffusion / diffusion+secretion / interleaved reads
-make bench-cuda             # wall-time + transfer counts, CPU two-call vs GPU-resident
+make bench-cuda             # wall time + transfer counts, CPU two-call vs GPU-resident
 make test-cuda-gpu          # (needs nvcc) build & run kernels on a real device
 make bench-cuda-gpu         # (needs nvcc) real-GPU wall time vs CPU
-make test-gpu-autoselect[-gpu]  # size-based GPU solver selection (CPU/GPU build)
+make test-gpu-autoselect[-gpu]  # size-based GPU solver selection
 ```
+`initialize_microenvironment` picks the GPU solver only with a CUDA build, a 3D grid and
+≥ `BIOFVM_GPU_MIN_VOXELS` voxels (default 1,000,000). The physigym model (2D, 4K voxels) never uses it.
 
-All Axis-2 correctness tests assert **bit-for-bit** (0.000e+00) agreement against
-the CPU solver, except where BioFVM's own CPU secretion is nondeterministic (see
-the multi-cell-per-voxel note in `BioFVM/CUDA_GPU_NOTES.md`).
+**Three-way micro-benchmark:** `make bench3` (or `bench3-ref` / `bench3-cpu` / `bench3-gpu`) times just the
+diffusion+secretion loop of `benchmark_biofvm.cpp` against reference, CPU-opt and GPU. Pass
+`ARGS="NX NY NZ AGENTS STEPS"`. 4M voxels, 32 threads: ref 84.1 / cpu 36.2 / gpu 21.2 ms per step.
 
-The GPU only wins on large 3D grids (it loses to the CPU-opt solver on small ones,
-where kernel-launch/transpose overhead dominates). `initialize_microenvironment`
-therefore auto-selects the GPU solver only when the build has a CUDA backend AND
-the grid is >= `BIOFVM_GPU_MIN_VOXELS` (default 1,000,000; env-overridable). A
-normal CPU build never selects it. Real-GPU speedup (RTX 4090, vs 32-thread CPU):
-~1.1x @256K voxels, ~1.6x @2M, ~2.0x @4M.
-
-### Three-way micro-benchmark: reference vs CPU-opt vs GPU
-`make bench3` (or `bench3-ref` / `bench3-cpu` / `bench3-gpu`) times JUST the
-diffusion+secretion loop on an identical problem across all three solvers, so the
-numbers are directly comparable. Pass `ARGS="NX NY NZ AGENTS STEPS"`. Source:
-`benchmark_biofvm.cpp`. Sample (32-thread CPU, ms/step): 4M voxels = ref 84.1 /
-cpu 36.2 (2.3x) / gpu 21.2 (4.0x vs ref).
-
-## Axis 3 — PhysiCell mechanics (cell-cell forces)
-
-PhysiCell's per-step cost is dominated by mechanics (~86% of `update_all_cells`;
-`update_velocity` alone ~52%). Optimizations here must leave cell trajectories
-bit-identical.
-
+**Mechanics:**
 ```
-make verify-mech   # baseline vs optimized mechanics, 1 thread; diffs BOTH cell
-                   #   state (*_cells.mat) AND microenvironment -> must be 0.000e+00
-make bench-mech    # wall-time A/B (baseline vs optimized) on the benchmark config
+make verify-mech   # baseline vs optimized mechanics, 1 thread; diffs cells AND microenvironment -> 0.000e+00
+make bench-mech    # wall-time A/B
 ```
+Both use the same `project` binary; `PHYSICELL_MECH_BASELINE=1` selects the frozen
+`Cell::add_potentials_baseline`. Rebuild `PhysiCell_cell_container.o` with `-DPHYSICELL_PROFILE_STEP` for a
+per-phase breakdown of `update_all_cells`.
 
-Both use the SAME `project` binary; `PHYSICELL_MECH_BASELINE=1` selects the frozen
-original force kernel (`Cell::add_potentials_baseline`). The optimized path is
-verified bit-identical. To find the next hotspot, rebuild
-`PhysiCell_cell_container.o` with `-DPHYSICELL_PROFILE_STEP` for a per-phase
-wall-time breakdown of `update_all_cells` (zero cost otherwise).
+**Whole-run and physigym A/B** (part 1–3 tools, in `exploration/perf_bench/tools/` and `exploration/lod2d_bench/`):
+- `tools/run_classic.sh BIN CFG OUT` + `tools/same_outputs.sh A B`: byte-compare every output file of two builds.
+- `tools/ab_time.sh N CFG BIN_A BIN_B`: interleaved timing.
+- `lod2d_bench/drive.py`: seeded physigym episodes with per-step hashes of obs, reward and flags.
+- `tools/obs_pixel_check.py`, `tools/obs_episode_ab.py`: old vs new observation builders.
+- `tools/sampler.c`: sampling profiler (perf is blocked on this machine).
 
-## In-process micro-benchmark: `benchmark_biofvm.cpp`
+## How to add a speedup
 
-A standalone harness that builds a microenvironment + agents and times the
-diffusion+secretion loop directly, without the full PhysiCell loop. The *same
-source* is compiled against `BioFVM copy/` (reference), `BioFVM/` (CPU-opt), and
-`BioFVM/` + nvcc (GPU) — this is exactly what the `make bench3*` targets do
-(see "Three-way micro-benchmark" above). It is also the model for adding new
-micro-benchmarks of a specific optimization.
-
-## How to add a new acceleration + its test
-
-1. Implement the optimization in `BioFVM/` (leave `BioFVM copy/` as the reference).
-2. Add a **correctness** comparison first: either
-   - extend `BioFVM/tests/test_diffusion_cuda_integration.cpp` (in-process, bit-exact), or
-   - use `make verify` (whole-simulation output diff), or
-   - add a micro-test modeled on `benchmark_biofvm.cpp`.
-3. Only once it matches the reference, report the speedup (`make benchmark` /
-   `make bench-cuda`).
-4. **Pin OpenMP threads** when benchmarking (`OMP_NUM_THREADS=N`) — default
-   oversubscription produces wildly noisy timings.
-
-For a **PhysiCell core** (e.g. mechanics) optimization, the same discipline with
-an in-binary A/B: keep the original as a `*_baseline` function selected by an env
-var, gate correctness on `make verify-mech` (cells + microenvironment, 1 thread,
-must be 0.000e+00), then time with `make bench-mech`. Profile first with
-`-DPHYSICELL_PROFILE_STEP` so you optimize the phase that actually dominates —
-not every plausible-looking change moves the profiler (see the dev-notes).
+1. Profile first, with wall-clock timers or `tools/sampler.c`. Callgrind understates diffusion badly: the Thomas
+   chains run at low IPC.
+2. Add the correctness check before timing:
+   - BioFVM: extend `BioFVM/tests/test_diffusion_cuda_integration.cpp`, or run `make verify`.
+   - PhysiCell core: keep the original as a `*_baseline` function behind an env var and run `make verify-mech`.
+   - Whole program: compare all output files, or per-step physigym hashes.
+3. Only once it matches, report the speedup.
+4. **Pin threads and cores** (`OMP_NUM_THREADS=N`, `taskset`). Oversubscription, E-cores and link-order alignment
+   each move timings by 10% or more. The Makefile pins alignment of the hot BioFVM objects for this reason.
+5. After any header change, `rm -f *.o`: the Makefile has no header dependencies.
+6. After changing `custom_modules/extending/physicellmodule.cpp`, reinstall the extension
+   (`pip install --no-deps --no-build-isolation custom_modules/extending`), or physigym runs the old code.
 
 ## Repo hygiene
 
-Large research/experiment outputs (`data/`, `wandb_csv_exports/`, root-level
-`*.csv`/`*.png`/`*.pdf`/`*.py`) are **git-ignored** — they are RL experiment data,
-not part of the BioFVM C++ work, and must never enter history. Real simulation
-inputs under `config/` (e.g. `config/cell_rules.csv`) are kept.
+Large research/experiment outputs (`data/`, `wandb_csv_exports/`, root-level `*.csv`/`*.png`/`*.pdf`/`*.py`) are
+**git-ignored**: they are RL experiment data and must never enter history. Real simulation inputs under `config/`
+(e.g. `config/cell_rules.csv`) are kept.

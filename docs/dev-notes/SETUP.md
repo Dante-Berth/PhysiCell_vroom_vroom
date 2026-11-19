@@ -13,17 +13,17 @@ Repo: <https://github.com/Dante-Berth/PhysiCell_vroom_vroom> (branch `main`).
 
 - PhysiCell + BioFVM, with the **BioFVM field solver accelerated** two ways:
   1. **CPU optimizations** in `BioFVM/` (SoA layout, flattened Thomas coeffs,
-     OpenMP, lazy AoS↔SoA transpose) — see [biofvm-optimizations.md](biofvm-optimizations.md).
+     OpenMP, lazy AoS↔SoA transpose, fused AVX2 LOD sweeps) — see [BENCHMARKS.md](../../BENCHMARKS.md).
   2. A **dual-backend CUDA GPU-resident solver** — see
-     [cuda-biofvm.md](cuda-biofvm.md) and the canonical runbook
+     [HISTORY.md §4](HISTORY.md#4-cuda--gpu-port) and the canonical runbook
      [`BioFVM/CUDA_GPU_NOTES.md`](../../BioFVM/CUDA_GPU_NOTES.md).
 - `BioFVM copy/` is the **pristine upstream reference** kept for bit-for-bit
   diffing. Never edit it; it's the ground truth (see [`BENCHMARKS.md`](../../BENCHMARKS.md)).
 - The simulator is also driven from Python via **physigym** (a Gymnasium env) for
   RL training. That's the `make all` path; the plain C++ build is `make classic`.
-- ⚠️ There is a known **open correctness bug** in the optimized CPU path on
-  low/zero-diffusion substrates — read [verify-discrepancy.md](verify-discrepancy.md)
-  before trusting optimized output in production.
+- The optimized CPU path is bit-identical to the reference at 1 thread. An old
+  discrepancy on low/zero-diffusion substrates was a stale-SoA gradient read, fixed
+  2026-06-15 (see [HISTORY.md §2](HISTORY.md#2-the-make-verify-discrepancy-resolved)).
 
 ---
 
@@ -110,8 +110,8 @@ make test-cuda-integration  # 3 end-to-end engine tests             -> expect al
 
 # Optimized-vs-reference whole-sim diff (CPU optimizations correctness):
 OMP_NUM_THREADS=1 make verify     # diffs optimized BioFVM/ vs reference BioFVM copy/
-                                  #   NOTE: currently FAILS on low/zero-D substrates,
-                                  #   see verify-discrepancy.md — this is the open bug.
+                                  #   must PASS (pinned to 1 thread: multi-thread
+                                  #   secretion is order-dependent even upstream)
 
 # Wall-time benchmarks:
 OMP_NUM_THREADS=1 make benchmark   # whole-sim: project_orig vs project_opt
@@ -175,12 +175,12 @@ The packages are editable installs from `custom_modules/extending/` and
 ## 7. First-day checklist for a new agent/dev
 
 1. Read this file, then [`BioFVM/CUDA_GPU_NOTES.md`](../../BioFVM/CUDA_GPU_NOTES.md)
-   and [verify-discrepancy.md](verify-discrepancy.md).
+   and [BENCHMARKS.md](../../BENCHMARKS.md).
 2. `rm -f *.o && make classic` — confirm it builds.
 3. `make test-cuda && make test-cuda-integration` — confirm `0.000e+00` / PASS.
 4. If on GPU: `make test-cuda-gpu`, then work `CUDA_GPU_NOTES.md` §8 TODO list.
-5. If touching the optimized CPU solver: the open bug in
-   `verify-discrepancy.md` is the highest-value correctness target.
+5. If touching the optimized CPU solver: gate every change on `make verify`
+   (0 mismatches at 1 thread) before timing it.
 
 > All notes here are point-in-time. Verify any `file:line` citation against the
 > current code before relying on it.

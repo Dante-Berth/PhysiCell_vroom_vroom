@@ -54,7 +54,7 @@ matches the forensics exactly (`n_out_of_domain ≥ 1` on every captured crash).
 `run.py --mode random` completed **12 clean episodes** (`ep_len=480`) with **no
 `step()` crash**.
 
-### A second, separate crash in the reset path — OPEN ⚠️
+### A second, separate crash in the reset path — FIXED ✅ (2026-11-17)
 
 The same run still segfaulted once, but the faulthandler trace shows it is
 **not** in `step()` — it is in `physicell.start(settingxml, reload=True)` at
@@ -64,6 +64,18 @@ The same run still segfaulted once, but the faulthandler trace shows it is
 creates a *fresh* cell container, re-runs `setup_tissue()`). This is a distinct
 bug from the step() one and is still being pinned (see Tool 2 — the `-O0`
 import blocker is now solved, build with `-O2 -g`).
+
+**Cause and fix (2026-11-17):** a use-after-free through neighbour lists, not an
+out-of-domain index. Neighbour lists are asymmetric (the interaction range depends
+on radius and type), and a cell's list is rebuilt only in its own velocity update.
+So a cell can still hold a pointer to a neighbour deleted since then; `die()` →
+`delete_cell()` → `remove_self_from_all_neighbors()` then dereferences it.
+- `a5f46ebf` (`physicellmodule.cpp`): the reload empties every neighbour list
+  before deleting the cells.
+- `72bdb669` (`core/PhysiCell_cell.cpp`): the same dangling pointer could crash
+  mid-episode (two cells deleted in one mechanics step), so a deleted cell is now
+  erased from every cell's list. Step hashes unchanged (97/97 over 6 episodes);
+  AddressSanitizer clean over ~4,700 physigym steps.
 
 ### Rebuild recipe used
 
@@ -96,8 +108,8 @@ cp build/lib.linux-x86_64-cpython-311/extending/physicell*.so \
 - **PINNED & FIXED** — see the RESOLUTION section above. The `step()` crash was
   two unguarded loops in `update_all_cells` (`dynamic_spring_attachments` +
   `standard_cell_cell_interactions`) reaching `agent_grid[-1]` via
-  `find_nearby_cells`. A second, separate crash in the `start(reload=True)`
-  reset path remains open.
+  `find_nearby_cells`. The second crash, in the `start(reload=True)`
+  reset path, was a neighbour-list use-after-free, fixed 2026-11-17.
 
 ---
 

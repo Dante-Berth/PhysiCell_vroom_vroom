@@ -6,11 +6,14 @@
 
 ## Why it's faster
 
-The framework and APIs are unchanged — only the computational hot paths are optimized. Every optimization is gated on a correctness check (bit-for-bit where verified), so the same model produces the same results. The speedups come from three axes:
+The framework and APIs are unchanged; only the hot paths are rewritten. Every change is gated on a correctness check (bit-for-bit at 1 thread where stated), so the same model produces the same results:
 
-1. **BioFVM diffusion solver (CPU).** Struct-of-arrays data layout, flattened/precomputed Thomas-solver coefficients, and OpenMP parallelism. The three-way micro-benchmark (32 threads, ms/step) shows the diffusion+secretion loop at 4M voxels drop from **84.1 ms (reference) → 36.2 ms (CPU-opt), a ~2.3x speedup**.
-2. **Optional CUDA GPU-resident diffusion.** A dual-backend solver keeps the field resident on the GPU and is auto-selected only on large 3D grids (≥ ~1M voxels), where it beats the CPU-opt solver. Real-GPU (RTX 4090 vs 32-thread CPU): **~1.1x @256K, ~1.6x @2M, ~2.0x @4M voxels** — and ~4.0x vs the original reference at 4M.
-3. **Cell mechanics (cell–cell forces).** Mechanics dominate PhysiCell's per-step cost (~86% of `update_all_cells`, `update_velocity` alone ~52%). Hotspot-targeted optimizations here keep cell trajectories bit-identical.
+1. **BioFVM diffusion solver (CPU).** Struct-of-arrays layout, precomputed Thomas coefficients, AVX2 sweeps that solve many independent lines at once, and the transposes fused into the solve. Classic 2D run: 1.63× (first rewrite), then 1.6× and 1.3× more; 3D LOD solver 2.7× on 1 thread.
+2. **Cell mechanics.** By-reference hot calls and an exact pre-filter that skips cell pairs that provably exert no force. Trajectories stay bit-identical.
+3. **physigym observations.** Substrate fields are read as raw float64 buffers and binned with numpy instead of pandas: observation building went from 17–20 ms to 0.4–1.4 ms per gym step.
+4. **Optional CUDA GPU-resident diffusion**, auto-selected only on large 3D grids (≥ ~1M voxels): ~1.1× @256K, ~1.6× @2M, ~2.0× @4M voxels vs a 32-thread CPU (RTX 4090).
+
+Net effect on the physigym model (63×63, 5 substrates, 1 thread): **110.9 → ~49 ms per gym step** since 2026-11-17, and physigym resets no longer sleep 1 s. Two use-after-free crashes in neighbour lists were also fixed.
 
 Full methodology, correctness discipline, and how to reproduce the numbers are in **[BENCHMARKS.md](BENCHMARKS.md)**.
 

@@ -143,36 +143,7 @@ Stop when the ranking of policies/conditions is unchanged at ~10x lower cost; ke
 4. Persistent process pool + in-memory reset + no output files.
 5. Only then float32, GPU batching, or FPGA.
 
-## 11. Kernel work on LOD_2D (2026-11-17), all MEASURED
-Setup: classic `project`, config env0 (63x63, 5 substrates, ~190 cells), 600 sim-min, pinned to one P-core (taskset), 3 runs each.
-Correctness: every output `.mat` (17 files) bitwise identical to the pre-change binary, 1 thread. `make test-cuda-integration`, `test-spectral`, `test-gpu-autoselect` pass.
-
-| | before | after | speedup |
-|---|---|---|---|
-| 1 thread | 4.00 s | 2.45 s | 1.63x |
-| 3 threads | 2.22 s | 1.53 s | 1.45x |
-| 1 thread + `BIOFVM_LOD_RECIPROCAL=1` | | 2.16 s | 1.85x |
-
-What changed (diffusion-only bench, one P-core, per step):
-- `apply_dirichlet_conditions`: was a scan of all `mesh.voxels` (~56-byte structs) 3x per step even with no Dirichlet node (6.6% of instructions). Now a cached index list, rebuilt on any Dirichlet/mesh change (dirty flag in microenvironment.cpp).
-- D=0 substrate decay loop: substrate-outer, contiguous (810M -> 62M instructions).
-- x-sweep: 32 rows at once through a transposed buffer (8 AVX2 chains instead of ~5 strided scalar ones): 33.4 -> 15.3 us. Same ops/order, bit-identical.
-- y-sweep: 64-column blocks instead of 8 (16 chains instead of 2): 8.7 -> 4.6 us. Bit-identical.
-- Diffusion step total: 45.9 -> ~22 us (1 thread), 19.5 -> 12.0 us (3 threads).
-- `compute_all_gradient_vectors`: hoisted the triple indirection + branches: 34.8 -> 21.3 us/call (6000 calls/episode). Bit-identical.
-- `-falign-loops=64 -falign-functions=64` on BioFVM_solvers.o / BioFVM_microenvironment.o (Makefile HOT_ALIGN, setup.py): same code ran 2.43 or 2.68 s depending on link order; alignment pins the fast case.
-- Opt-in `BIOFVM_LOD_RECIPROCAL=1`: x-sweep multiplies by cached 1/d. Diffusion 20 -> 15 us. NOT bit-identical: fields differ ~1e-14, cell positions drift to 5e-4 by 360 min, cell counts diverge by 480 min (191 vs 189), the usual chaotic divergence (see 5e). Statistically equivalent expected, not checked over many seeds.
-
-Tried, no gain: fusing x+y sweeps per substrate (plane stays in L1): 20.2 vs 20.1 us.
-Remaining split (1 thread, after): diffusion 1.36 s (56%), update_all_cells 1.07 s (44%; mechanics add_potentials is the largest piece).
-Callgrind instruction share badly understates diffusion (55% of instructions, ~95% of wall before): the Thomas chains run at low IPC. Use wall-clock timers, not callgrind %, for this code.
-
-Hardware note (i7-13800H): CPUs 0-11 are P-cores (5.0-5.2 GHz), 12-19 E-cores (4.0 GHz). Same diffusion step: 48 us on a P-core vs 77 us on an E-core (1.6x). physigym's `assign_cpu_affinity` pins env_id -> core, so envs mapped to 12-19 run ~1.6x slower and set the pace of a synchronous vec-env.
-
-Why not switch to another C++ code: at 63x63 the remaining diffusion cost is ~5 us per substrate per step; a rough floor (L1-resident, FMA/div throughput) is ~2 us. BioFVM-B's gain comes from the same idea used here (vectorize across independent lines, contiguous field), aimed at large multi-node grids. Spectral/FFT is slower per step at this size (5b), GPU loses on small grids. Larger multipliers left: dt_diffusion (5d: 2.2x at 2x error), parallel envs on P-cores.
-Note: the Python extension must be rebuilt to pick these up (`pip3 install --force-reinstall custom_modules/extending`).
-
-## 12. Second pass, BioFVM + PhysiCell + 3D (2026-11-17), MEASURED, bit-identical
-Full write-up: `exploration/perf_bench/REPORT.md`. physigym 1.25x per gym step (disc 71.6 -> 57.0 ms, influx 80.4 -> 64.3 ms, 10/10 episodes identical at every step); classic 2D 1.29-1.31x; 3D 63x63x48 2.7x (1 thread) / 2.3x (6 threads).
-Techniques: const& instead of by-value vectors/strings in hot calls; exact no-effect pre-filter before add_potentials; x-sweep transposes fused into the Thomas passes (the chain was latency-bound on the store->reload, not on the divider); LOD_3D vectorized over contiguous x with masked AVX tails.
-Pitfalls: GCC contracts a+=c*b to FMA even with -std=c++11; -mfpmath=both puts some scalar ops on x87 (80-bit, 1-ulp flips that depend on register allocation) -> compiler-generated scalar tails broke bit-identity once, PGO breaks it. Exact FMA division and a gradient pointer cache gave nothing.
+## 11–12. Kernel work, 2026-11 (MEASURED, bit-identical)
+Moved to [`perf_bench/REPORT.md`](perf_bench/REPORT.md): part 1 (LOD_2D rework, physigym 1.53–1.57x) and part 2
+(by-ref calls, mechanics pre-filter, fused x-sweep, 3D LOD; physigym 1.25x more, 3D 2.7x). Observation
+builders and crash fixes are parts 3–4 there. Overview: [`BENCHMARKS.md`](../BENCHMARKS.md).
