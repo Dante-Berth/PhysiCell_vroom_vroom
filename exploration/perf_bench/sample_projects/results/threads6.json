@@ -1,0 +1,571 @@
+{
+ "asymmetric_division": {
+  "max_time": 821,
+  "default_max_time": 1440.0,
+  "base": [
+   2.7152473209425807,
+   2.5840550560387783,
+   2.616989789996296
+  ],
+  "ours": [
+   0.8268666249932721,
+   0.7437387929530814,
+   0.7050961549975909
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 7,
+  "mat_diff": 2,
+  "diff_files": [
+   "final_cells.mat",
+   "output00000001_cells.mat"
+  ]
+ },
+ "biorobots": {
+  "max_time": 1103,
+  "default_max_time": 2880.0,
+  "base": [
+   9.510492586006876,
+   9.90455459302757,
+   9.893460670020431
+  ],
+  "ours": [
+   3.694316482055001,
+   3.4751511940266937,
+   3.5055722480174154
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 5,
+  "mat_diff": 4,
+  "diff_files": [
+   "final_cells.mat",
+   "final_microenvironment0.mat",
+   "output00000001_cells.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ },
+ "cancer_biorobots": {
+  "max_time": 1147,
+  "default_max_time": 14400.0,
+  "base": [
+   9.359641824965365,
+   9.739568456017878,
+   10.085071590030566
+  ],
+  "ours": [
+   4.12015266995877,
+   3.99725384300109,
+   4.185888168984093
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 5,
+  "mat_diff": 4,
+  "diff_files": [
+   "final_cells.mat",
+   "final_microenvironment0.mat",
+   "output00000001_cells.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ },
+ "cancer_immune": {
+  "max_time": 7,
+  "default_max_time": 30240.0,
+  "base": [
+   9.773412615002599,
+   9.753527962020598,
+   9.550097672035918
+  ],
+  "ours": [
+   2.7579397140070796,
+   2.168817494995892,
+   2.242757298052311
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 3,
+  "mat_diff": 6,
+  "diff_files": [
+   "final_cells.mat",
+   "final_microenvironment0.mat",
+   "initial_cells.mat",
+   "output00000000_cells.mat",
+   "output00000001_cells.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ },
+ "celltypes3": {
+  "max_time": 2809,
+  "default_max_time": 7200.0,
+  "base": [
+   10.898430785979144,
+   10.933787172019947,
+   11.047809693962336
+  ],
+  "ours": [
+   7.104911728005391,
+   6.849869700963609,
+   6.857364602969028
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 5,
+  "mat_diff": 4,
+  "diff_files": [
+   "final_cells.mat",
+   "final_microenvironment0.mat",
+   "output00000001_cells.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ },
+ "custom_division": {
+  "max_time": 913,
+  "default_max_time": 5760.0,
+  "base": [
+   1.8686606640112586,
+   1.8568965260055847,
+   1.8414054739987478
+  ],
+  "ours": [
+   0.6746097919531167,
+   0.6548514569876716,
+   0.6559204580262303
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 5,
+  "mat_diff": 4,
+  "diff_files": [
+   "final_cells.mat",
+   "final_microenvironment0.mat",
+   "output00000001_cells.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ },
+ "episode": {
+  "max_time": 829,
+  "default_max_time": 4320.0,
+  "base": [
+   9.317363461013883,
+   10.302873516979162,
+   10.060810500988737
+  ],
+  "ours": [
+   2.900709343026392,
+   2.9842345630167983,
+   3.029758519027382
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 0,
+  "mat_diff": 0,
+  "diff_files": []
+ },
+ "heterogeneity": {
+  "max_time": 874,
+  "default_max_time": 64800.0,
+  "base": [
+   9.351230370986741,
+   9.31387439800892,
+   9.365064628014807
+  ],
+  "ours": [
+   3.4920183939975686,
+   3.7826347200316377,
+   3.613938282011077
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 3,
+  "mat_diff": 6,
+  "diff_files": [
+   "final_cells.mat",
+   "final_microenvironment0.mat",
+   "initial_cells.mat",
+   "output00000000_cells.mat",
+   "output00000001_cells.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ },
+ "immune_function": {
+  "max_time": 857,
+  "default_max_time": 1440.0,
+  "base": [
+   2.5309786759899,
+   2.518700453976635,
+   2.6056952530052513
+  ],
+  "ours": [
+   0.8499725710134953,
+   0.8387064220150933,
+   0.8399741519824602
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 5,
+  "mat_diff": 4,
+  "diff_files": [
+   "final_cells.mat",
+   "final_microenvironment0.mat",
+   "output00000001_cells.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ },
+ "interactions": {
+  "max_time": 1779,
+  "default_max_time": 10080.0,
+  "base": [
+   10.495733794989064,
+   11.041579687036574,
+   11.138121807947755
+  ],
+  "ours": [
+   6.838266433042008,
+   6.601450847985689,
+   6.6801190879778005
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 5,
+  "mat_diff": 4,
+  "diff_files": [
+   "final_cells.mat",
+   "final_microenvironment0.mat",
+   "output00000001_cells.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ },
+ "mechano": {
+  "max_time": 727,
+  "default_max_time": 14400.0,
+  "base": [
+   4.04290395200951,
+   4.239581379981246,
+   3.9734803359606303
+  ],
+  "ours": [
+   1.541199615050573,
+   1.7173027180251665,
+   1.7111087759840302
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 7,
+  "mat_diff": 2,
+  "diff_files": [
+   "final_cells.mat",
+   "output00000001_cells.mat"
+  ]
+ },
+ "physimess": {
+  "max_time": 31,
+  "default_max_time": 1.0,
+  "base": [
+   9.860106570005883,
+   9.598682585987262,
+   9.041053251014091
+  ],
+  "ours": [
+   9.95982708100928,
+   9.00716968200868,
+   9.138020318991039
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 7,
+  "mat_diff": 2,
+  "diff_files": [
+   "final_microenvironment0.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ },
+ "pred_prey_farmer": {
+  "max_time": 2233,
+  "default_max_time": 7200.0,
+  "base": [
+   7.796458391996566,
+   7.705735621973872,
+   7.7582269559497945
+  ],
+  "ours": [
+   3.6641359900240786,
+   3.61734662798699,
+   3.5582395140081644
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 5,
+  "mat_diff": 4,
+  "diff_files": [
+   "final_cells.mat",
+   "final_microenvironment0.mat",
+   "output00000001_cells.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ },
+ "rules_sample": {
+  "max_time": 486,
+  "default_max_time": 7200.0,
+  "base": [
+   6.0606451069470495,
+   6.164929392980412,
+   6.200493554002605
+  ],
+  "ours": [
+   3.4901380310184322,
+   3.4821666460484266,
+   3.669301215966698
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 5,
+  "mat_diff": 4,
+  "diff_files": [
+   "final_cells.mat",
+   "final_microenvironment0.mat",
+   "output00000001_cells.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ },
+ "template": {
+  "max_time": 3347,
+  "default_max_time": 7200.0,
+  "base": [
+   6.369253552053124,
+   6.385069329000544,
+   6.326458689989522
+  ],
+  "ours": [
+   2.370530304964632,
+   2.4672921620076522,
+   2.60838245798368
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 7,
+  "mat_diff": 2,
+  "diff_files": [
+   "final_cells.mat",
+   "output00000001_cells.mat"
+  ]
+ },
+ "virus_macrophage": {
+  "max_time": 1235,
+  "default_max_time": 2880.0,
+  "base": [
+   8.98196308099432,
+   8.651110703998711,
+   8.517719277006108
+  ],
+  "ours": [
+   6.1252984430175275,
+   6.193896222976036,
+   6.1758784870035015
+  ],
+  "rc": {
+   "base": [
+    0,
+    0,
+    0
+   ],
+   "ours": [
+    0,
+    0,
+    0
+   ]
+  },
+  "mat_same": 5,
+  "mat_diff": 4,
+  "diff_files": [
+   "final_cells.mat",
+   "final_microenvironment0.mat",
+   "output00000001_cells.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ },
+ "worm": {
+  "max_time": 761,
+  "default_max_time": 3000.0,
+  "base": [
+   3.4385039749904536,
+   1.3506136900396086,
+   3.4907421310199425
+  ],
+  "ours": [
+   1.38763100001961,
+   0.21207931503886357,
+   1.3627483460004441
+  ],
+  "rc": {
+   "base": [
+    0,
+    -11,
+    0
+   ],
+   "ours": [
+    0,
+    -11,
+    0
+   ]
+  },
+  "mat_same": 5,
+  "mat_diff": 4,
+  "diff_files": [
+   "final_cells.mat",
+   "final_microenvironment0.mat",
+   "output00000001_cells.mat",
+   "output00000001_microenvironment0.mat"
+  ]
+ }
+}

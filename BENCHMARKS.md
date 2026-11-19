@@ -30,7 +30,68 @@ simulation step: diffusion ~57%, mechanics ~12%, gradients ~8%. Observation buil
 after part 1, after part 2). `run.py` therefore defaults to `--num_envs 12 --rl_threads 0`. Envs on E-cores
 run ~1.6× slower and set the pace of a synchronous vec-env.
 
+Against pristine upstream PhysiCell on its 17 sample projects the fork is **3.5× faster on average on one thread (1.0–12.4×)**, see [below](#against-upstream-physicell-the-sample-projects).
+
 The part 3 observation code is also in the PhysiGym repo models (mock-simulator check only, see REPORT.md part 3).
+
+## Against upstream PhysiCell: the sample projects
+
+2026-11-19. This fork (`dde2a47e`) against pristine upstream PhysiCell 1.14.2, on the 17 buildable projects of
+[`sample_projects/` at upstream commit `69a23dbe`](https://github.com/MathCancer/PhysiCell/tree/69a23dbe7eaac4f41dc9548ad85072eff7921a03/sample_projects)
+(that commit is the 1.14.2 state). i7-13800H, g++ 11.4 `-O3 -march=native`, each project built with the same flags in both trees
+(the fork keeps `-O2` for core/modules as shipped), median of 3 runs, upstream and fork alternating.
+
+![Speedup per project](docs/img/sample_projects_speedup.png)
+
+| project | sim. minutes | 1 thread, idle machine: upstream → fork (s) | 1 thread, all 17 at once (s) | 6 threads on P-cores (s) | final agents |
+|---|---|---|---|---|---|
+| asymmetric_division | 687 | 4.10 → 0.33 (**12.4×**) | 6.6 → 0.7 (9.9×) | 2.62 → 0.74 (3.5×) | 9 |
+| template | 1843 | 8.08 → 0.84 (**9.6×**) | 22.6 → 3.4 (6.7×) | 6.37 → 2.47 (2.6×) | 11 |
+| custom_division | 968 | 1.90 → 0.26 (**7.4×**) | 2.5 → 0.5 (4.8×) | 1.86 → 0.66 (2.8×) | 5 |
+| biorobots | 382 | 9.57 → 2.07 (**4.6×**) | 18.9 → 4.0 (4.8×) | 9.89 → 3.51 (2.8×) | 489 |
+| episode | 425 | 9.24 → 2.00 (**4.6×**) | 23.5 → 4.1 (5.7×) | 10.06 → 2.98 (3.4×) | 36 |
+| immune_function | 848 | 2.78 → 0.70 (**4.0×**) | 4.6 → 1.3 (3.5×) | 2.53 → 0.84 (3.0×) | 21 |
+| worm | 582 | 5.54 → 1.42 (**3.9×**) | 12.9 → 4.9 (2.6×) | 3.44 → 1.36 (2.5×) | 261 |
+| pred_prey_farmer | 1319 | 8.42 → 2.37 (**3.6×**) | 22.3 → 9.8 (2.3×) | 7.76 → 3.62 (2.1×) | 107 / 109 |
+| heterogeneity | 295 | 10.14 → 3.12 (**3.2×**) | 21.4 → 7.6 (2.8×) | 9.35 → 3.61 (2.6×) | 907 |
+| cancer_immune | 6 | 18.59 → 5.82 (**3.2×**) | 38.2 → 10.2 (3.7×) | 9.75 → 2.24 (4.3×) | 18317 |
+| celltypes3 | 1292 | 8.94 → 2.98 (**3.0×**) | 15.4 → 5.0 (3.1×) | 10.93 → 6.86 (1.6×) | 129 |
+| cancer_biorobots | 451 | 9.44 → 3.26 (**2.9×**) | 23.4 → 8.2 (2.9×) | 9.74 → 4.12 (2.4×) | 604 |
+| mechano | 472 | 6.61 → 2.28 (**2.9×**) | 14.4 → 5.9 (2.4×) | 4.04 → 1.71 (2.4×) | 602 |
+| rules_sample | 232 | 8.48 → 4.20 (**2.0×**) | 22.9 → 14.4 (1.6×) | 6.16 → 3.49 (1.8×) | 1299 |
+| interactions | 842 | 11.03 → 5.78 (**1.9×**) | 22.4 → 10.2 (2.2×) | 11.04 → 6.68 (1.7×) | 908 |
+| virus_macrophage | 556 | 9.33 → 5.53 (**1.7×**) | 27.3 → 14.4 (1.9×) | 8.65 → 6.18 (1.4×) | 1056 |
+| physimess | 8 | 9.47 → 9.42 (**1.0×**) | 21.1 → 14.1 (1.5×) | 9.60 → 9.14 (1.1×) | 1931 |
+| **geometric mean** | | **3.5×** (1.0–12.4×) | **3.2×** (1.5–9.9×) | **2.3×** (1.1–4.3×) | |
+
+- **Idle machine:** one project at a time, `taskset` to one P-core, `OMP_NUM_THREADS=1`. This is the headline column.
+- **All 17 at once:** every project on its own CPU (0–16, which includes E-cores). For each project the two builds alternate on the *same* CPU, so the ratio is fair even where the core is slow. It is the physigym vec-env situation: speedups drop a little (3.5× → 3.2×) because the L3 cache and turbo budget are shared.
+- **6 threads:** `OMP_NUM_THREADS=6` pinned to the 6 physical P-cores. Each column calibrates its own simulated time to ~10 s of upstream, so the minutes in column 2 apply only to the idle-machine column.
+- Everything else is as shipped: saves reduced to the first and last frame, SVG off, same seeds as the project configs.
+
+### Thread scaling
+
+![Thread scaling](docs/img/sample_projects_threads.png)
+
+The fork on **1 thread is already about as fast as upstream on 6**: biorobots 2.2 s vs 3.4 s, heterogeneity 3.1 s vs 3.2 s, template 0.9 s vs 3.3 s.
+Extra threads help the fork far less than upstream (biorobots 2.2 → 1.3 s at 6 threads, upstream 9.9 → 3.4 s) because the fork has removed
+most of the work these small grids (63×63 to 100×100 voxels) give to OpenMP. For `template` more threads even make it slower (0.9 → 1.4 s). **For many small
+simulations, run one single-thread process per core** (what physigym's vec-env does) instead of threading one simulation.
+
+### Correctness against upstream
+
+- **Not bit-identical to upstream.** The fork's BioFVM differs from pristine upstream at ~5e-14 (floating-point reassociation, see [HISTORY.md §2](docs/dev-notes/HISTORY.md#2-the-make-verify-discrepancy-resolved)),
+  and a few model decisions amplify it. 15 of the 17 projects wrote different `.mat` bytes at the end of the run; `episode` writes into
+  `output/episodeNNNNNNNN/` and was not compared.
+- **The same biology:** the final number of agents is identical in 16 of 17 projects (counts in the last column). `pred_prey_farmer` ends with 107 agents upstream and 109 in the fork.
+  A statistical comparison over many seeds was not done here; the physigym paired runs in [REPORT.md](exploration/perf_bench/REPORT.md) are the stronger evidence.
+- **Bit-identity claims elsewhere in this file** are against the previous version of the fork at 1 thread.
+- **`physimess` (1.0×)** is almost all setup and fibre mechanics, which the fork did not touch; the other lower ones (`virus_macrophage` 1.7×, `interactions` 1.9×) are dominated by cell-cell interactions and mechanics, not diffusion.
+- **`worm` segfaulted once in 3 runs at 6 threads, in both the upstream and the fork build** (same repetition). It looks like an upstream threading problem in that sample; it was not investigated, and the median ignores the crashed run.
+
+Reproduce: `exploration/perf_bench/sample_projects/` holds `build.sh`, the four runners (`runbench*.py`), `plot.py` and the raw results
+(`results/*.json`). The scripts expect a work directory with `base/` (upstream checkout) and `ours/` (`git archive HEAD`); `physimess` needs the
+PhysiMeSS objects and `cancer_immune` its own custom object added to our Makefile, which the build script does not do (see REPORT.md part 5).
 
 ## Known limits
 

@@ -399,6 +399,15 @@ These change no results. Each fix touches only code that ran on freed memory or 
 
 The PhysiGym repo's own `PHYSICELL/` copy does not have parts 2 and 4 yet.
 
+## 5. Sample projects against upstream PhysiCell
+
+2026-11-19. Results and plots are in [BENCHMARKS.md](../../BENCHMARKS.md#against-upstream-physicell-the-sample-projects); raw data and scripts in `sample_projects/`.
+
+- Baseline: upstream PhysiCell at commit `69a23dbe` (1.14.2 state), built with each project's own Makefile. The fork: `git archive HEAD` with the same `main.cpp`, `custom_modules/` and `config/`, built with the fork's `make classic`.
+- The fork's Makefile needed two additions by hand: `physimess` links the PhysiMeSS addon objects (`addons/PhysiMeSS/*.cpp`, rules copied from the upstream project Makefile, added to `ALL_OBJECTS`), and `cancer_immune` needs a rule for its own `cancer_immune_3D.o`. Both build and run.
+- Runner design: `runbench.py` calibrates the simulated time so the upstream build takes ~10 s, then alternates upstream/fork 3 times pinned to one P-core; `runbench_par.py` runs all 17 at once on CPUs 0–16 (the two builds of a project share a CPU); `runbench_mt.py` uses 6 threads on CPUs 0,2,…,10; `runbench_sweep.py` runs 1, 2, 3, 4, 6 threads on three projects.
+- A first chaining script waited with `pgrep -f runbench.py`, which also matches the shell that contains that text, and sat idle for ~25 minutes. Waiters should poll a done-file, not `pgrep -f`.
+
 ## Tools
 
 In `tools/`:
