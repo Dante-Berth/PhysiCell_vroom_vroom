@@ -83,8 +83,20 @@ simulations, run one single-thread process per core** (what physigym's vec-env d
 - **Not bit-identical to upstream.** The fork's BioFVM differs from pristine upstream at ~5e-14 (floating-point reassociation, see [HISTORY.md §2](docs/dev-notes/HISTORY.md#2-the-make-verify-discrepancy-resolved)),
   and a few model decisions amplify it. 15 of the 17 projects wrote different `.mat` bytes at the end of the run; `episode` writes into
   `output/episodeNNNNNNNN/` and was not compared.
-- **The same biology:** the final number of agents is identical in 16 of 17 projects (counts in the last column). `pred_prey_farmer` ends with 107 agents upstream and 109 in the fork.
-  A statistical comparison over many seeds was not done here; the physigym paired runs in [REPORT.md](exploration/perf_bench/REPORT.md) are the stronger evidence.
+- **Same biology, tested over 30 seeds** (`random_seed` = 1…30, both builds, same simulated time as the timing table, 1,020 runs, none failed).
+  Metric: number of agents at the end of the run.
+
+  ![Per-seed scatter](docs/img/sample_projects_seeds_scatter.png)
+
+  ![Paired difference](docs/img/sample_projects_seeds_effect.png)
+
+  - **Same seed, same count in 15 of 17 projects (30/30 seeds).** The `.mat` bytes differ (~5e-14), but the cell decisions did not change at this horizon.
+  - **`interactions`: 21/30 seeds identical** (largest gap 10 agents, mean gap −0.4, SD over seeds 21.7). **`pred_prey_farmer`: 4/30 identical** (largest gap 10, mean gap −0.7, SD over seeds 17.7).
+    There the trajectories separate, the usual sensitive dependence on rounding, but the spread of results over seeds is the same: means 923.7 vs 923.3 and 100.6 vs 99.9,
+    Mann–Whitney p = 0.98 and 0.97, Wilcoxon signed-rank on the paired differences p = 0.48 and 0.52.
+  - **No test rejects equality:** 0 of 15 Mann–Whitney tests below 0.05 (smallest p = 0.96; 2 projects are constant and equal), Kolmogorov–Smirnov agrees. Note the limit of the test: with 30 seeds per build it can only exclude differences larger than ~0.5 SD across seeds when treating the builds as independent samples; the paired comparison above is the sharper evidence.
+  - `episode` (36 agents) and `worm` (261) give the same count for every seed in both builds: the seed does not change that outcome (`episode`'s `main.cpp` has no `SeedRandom` call).
+  - Not tested: other metrics (positions, per-type counts), longer horizons (the divergence grows with time), more than 1 thread.
 - **Bit-identity claims elsewhere in this file** are against the previous version of the fork at 1 thread.
 - **`physimess` (1.0×)** is almost all setup and fibre mechanics, which the fork did not touch; the other lower ones (`virus_macrophage` 1.7×, `interactions` 1.9×) are dominated by cell-cell interactions and mechanics, not diffusion.
 - **`worm` segfaulted once in 3 runs at 6 threads, in both the upstream and the fork build** (same repetition). It looks like an upstream threading problem in that sample; it was not investigated, and the median ignores the crashed run.
