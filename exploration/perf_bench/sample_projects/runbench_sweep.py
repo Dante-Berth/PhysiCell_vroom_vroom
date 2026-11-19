@@ -21,7 +21,7 @@ def run(tree, proj, M, n):
     prog = (d / "PROG").read_text().strip()
     t0 = time.perf_counter()
     r = subprocess.run(["taskset", "-c", ",".join(map(str, PCPU[:n])), f"./{prog}", "config/bench_sw.xml"], cwd=d,
-                       env=dict(os.environ, OMP_NUM_THREADS=str(n)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1800)
+                       env=dict(os.environ, PATH=str(ROOT / "fakebin") + ":" + os.environ["PATH"], OMP_NUM_THREADS=str(n)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1800)
     dt = time.perf_counter() - t0
     shutil.rmtree(d / "out_sw", ignore_errors=True)
     return dt if r.returncode == 0 else float("nan")

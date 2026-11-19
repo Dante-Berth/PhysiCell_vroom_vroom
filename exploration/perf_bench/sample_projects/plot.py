@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[2] / "docs/img"
 OUT.mkdir(parents=True, exist_ok=True)
 R = {k: json.loads((HERE / f"results/{f}.json").read_text()) for k, f in
-     dict(single="single_thread", loaded="loaded_17", mt="threads6", sweep="thread_sweep").items()}
+     dict(single="biofvm_1t", loaded="loaded_17", mt="biofvm_6t", sweep="thread_sweep").items()}
 med = lambda xs: st.median([x for x in xs if x == x])
 BASE, OURS = "#7a7f87", "#d4561b"   # upstream = grey, fork = orange
 
