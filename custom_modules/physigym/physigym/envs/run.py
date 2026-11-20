@@ -1519,6 +1519,13 @@ def run_async_sac(d_arg):
                             _extra["charts/td_rmse_notdone"] = (
                                 _td2[~_dm].mean().sqrt().item()
                             )
+                        # Scale-free fit of the critic. The squared TD loss grows with the
+                        # spread of the targets as the policy improves, so it cannot show
+                        # the fit by itself. qf1_loss_norm = qf1_loss / var(target), the
+                        # unexplained fraction of the target variance (1 - R^2).
+                        _tvar = next_q.var().item()
+                        if _tvar > 0:
+                            _extra["charts/qf1_loss_norm"] = qf1_loss.item() / _tvar
                     run.log(
                         {
                             "charts/qf1_loss": qf1_loss.item(),
