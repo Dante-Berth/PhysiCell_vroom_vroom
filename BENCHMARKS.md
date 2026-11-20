@@ -88,6 +88,49 @@ Extra threads help the fork far less than upstream (biorobots 2.1 → 1.2 s at 6
 (63×63 to 100×100 voxels) give to OpenMP. For `template` more threads even make it slower (0.9 → 1.2 s). **For many small simulations, run one single-thread process per core**
 (what physigym's vec-env does) instead of threading one simulation. (Thread-scaling sweep: full fork vs upstream, three projects.)
 
+### Thread placement and OpenMP schedule: recommendations
+
+**How to run:**
+- **One simulation:** one thread per physical P-core (6 on the i7-13800H, 8 on an i9-13900K/14900K), pinned:
+  `OMP_NUM_THREADS=6 OMP_PROC_BIND=true taskset -c 0,2,4,6,8,10 ./project`, and set `<omp_num_threads>` in the XML to match.
+  Never all logical CPUs, never the E-cores.
+- **Many simulations** (RL, seed sweeps): one single-thread process per core (physigym's default).
+- **Small grids** (`template`-sized): 1 thread is fastest.
+- **Keep `schedule(static)`.** The code already uses it: the hot loops have it explicitly, and the loops without a clause get static by GCC's default. Don't use `guided` or `dynamic`.
+- **Don't add `-ffast-math`.** It allows reassociation and FMA contraction, which breaks the bit-identity checks. The hot loops are already AVX2 by hand, so there is little left for it to gain.
+
+**Measured 2026-11-20**, full fork, i7-13800H (governor powersave), median of 3 runs, in seconds, at 2× the calibrated simulated minutes:
+
+| project | 1 thread | 6 P-cores | 6 P-cores + `PROC_BIND` | 12 (P-cores + HT) | 14 (+ E-cores) | 20 (all) |
+|---|---|---|---|---|---|---|
+| template | **1.92** | 2.92 | 2.78 | 3.43 | 4.48 | 7.13 |
+| biorobots | 4.58 | 2.57 | **2.48** | 2.57 | 3.12 | 3.58 |
+| heterogeneity | 7.08 | **2.47** | 2.48 | 2.47 | 3.02 | 3.73 |
+| cancer_biorobots | 7.78 | 3.27 | **3.22** | 3.43 | 4.27 | 5.08 |
+
+- **E-cores:** adding them costs 20–60%, and all 20 threads costs 45–270%.
+- **Hyper-threading:** gains nothing.
+- **`OMP_PROC_BIND=true`:** gains 2–4%.
+
+**Schedule test.** A copy of the fork with `schedule(runtime)` on all 44 parallel loops, timed under `OMP_SCHEDULE`, pinned (s):
+
+| project | threads | static | guided | dynamic | dynamic,4 |
+|---|---|---|---|---|---|
+| template | 6 / 14 / 20 | **3.7 / 5.7 / 7.7** | 4.8 / 7.9 / 11.5 | 4.8 / 7.0 / 9.7 | 4.5 / 6.7 / 9.6 |
+| biorobots | 6 / 14 / 20 | **2.8 / 3.3 / 4.0** | 3.5 / 5.5 / 7.7 | 5.9 / 7.8 / 7.7 | 4.6 / 5.9 / 7.3 |
+| heterogeneity | 6 / 14 / 20 | **2.9 / 3.3 / 4.1** | 4.3 / 6.2 / 10.1 | 9.8 / 12.1 / 11.2 | 5.5 / 6.0 / 6.9 |
+| cancer_biorobots | 6 / 14 / 20 | **3.5 / 4.6 / 4.8** | 5.5 / 10.4 / 13.2 | 10.5 / 13.8 / 11.6 | 7.1 / 9.0 / 9.1 |
+
+- **Static wins every time, by 1.3–3.4×, even with the slower E-cores in the team.**
+- **Likely reasons (not profiled):**
+  - The loops are short (63–100 grid lines, or a few hundred cells) with even cost per iteration.
+  - Under static, each thread keeps the same lines in every sweep, so they stay in its L2.
+  - Dynamic hand-out costs more than the work it balances.
+- **Choosing the schedule at run time costs 10–30% by itself:** runtime-static vs compiled static is 3.7 vs 2.8 s for `template`.
+- **`OMP_SCHEDULE` does nothing on the normal build:** no loop uses `schedule(runtime)`.
+
+Script and raw data: `exploration/perf_bench/sample_projects/placement.py`, `results/placement_ours.json`, `results/placement_ours_rt.json`.
+
 ### Correctness against upstream
 
 - **Not bit-identical to upstream.** The fork's BioFVM differs from pristine upstream at ~5e-14 (floating-point reassociation, see [HISTORY.md §2](docs/dev-notes/HISTORY.md#2-the-make-verify-discrepancy-resolved)),
@@ -191,6 +234,7 @@ per-phase breakdown of `update_all_cells`.
 3. Only once it matches, report the speedup.
 4. **Pin threads and cores** (`OMP_NUM_THREADS=N`, `taskset`). Oversubscription, E-cores and link-order alignment
    each move timings by 10% or more. The Makefile pins alignment of the hot BioFVM objects for this reason.
+   For production runs, see [Thread placement and OpenMP schedule](#thread-placement-and-openmp-schedule-recommendations).
 5. After any header change, `rm -f *.o`: the Makefile has no header dependencies.
 6. After changing `custom_modules/extending/physicellmodule.cpp`, reinstall the extension
    (`pip install --no-deps --no-build-isolation custom_modules/extending`), or physigym runs the old code.
