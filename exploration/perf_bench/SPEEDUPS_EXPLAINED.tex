@@ -1,0 +1,334 @@
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.2cm,top=2.4cm,bottom=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{float}
+
+\definecolor{ink}{HTML}{2B2B2B}
+\definecolor{accent}{HTML}{2A7AB0}
+\definecolor{muted}{HTML}{6B6B6B}
+\definecolor{tint}{HTML}{EAF3FA}
+\definecolor{gain}{HTML}{2E8B57}
+\hypersetup{colorlinks=true, linkcolor=accent, urlcolor=accent, pdftitle={Making the PhysiCell environment faster}, pdfauthor={PhysiCell_vroom_vroom}}
+\color{ink}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlength{\headheight}{14pt}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\footrulewidth}{0pt}
+\captionsetup{font={small,color=muted}, labelfont={bf,color=accent}, labelsep=period, skip=4pt}
+\setlist{itemsep=0.25em, topsep=0.3em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{muted} PhysiCell / physigym speedups}
+\fancyhead[R]{\small\color{muted} 2026-11-18}
+\fancyfoot[C]{\small\color{muted} \thepage}
+
+\newcommand{\fig}[3]{%
+  \begin{figure}[H]\centering
+    \includegraphics[width=#2\linewidth]{figures/#1}
+    \caption{#3}
+  \end{figure}}
+
+\newcommand{\callout}[1]{%
+  \par\noindent\colorbox{tint}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small #1}}\par\medskip}
+
+\newcommand{\sect}[1]{\section*{#1}\addcontentsline{toc}{section}{#1}}
+
+\begin{document}
+
+% ---------- Title block ----------
+\begin{flushleft}
+  {\fontsize{20.74}{25}\selectfont\bfseries\color{accent} Making the PhysiCell environment faster\par}
+  \vspace{0.3em}
+  {\large\color{muted} What was changed, why it is faster, and how we know the results did not change.\par}
+  \vspace{0.2em}
+  {\small\color{muted} Written for a reader who uses the environment, not for a C++ specialist.\par}
+\end{flushleft}
+\vspace{0.6em}
+
+% ---------- In one paragraph ----------
+\sect{In one paragraph}
+A gym step of the physigym environment now takes about \textbf{51\,ms instead of 121\,ms} in the image observation modes
+(\textbf{2.2--2.4$\times$ faster}), and about \textbf{2.2--2.3$\times$ faster} in the scalar modes. Episode resets take
+about 0.02\,s instead of 1\,s. One rare way the simulator could crash has been closed. The simulation results are
+exactly the same as before, bit for bit: same observations, same rewards, same cells, at every step.
+
+\fig{fig_journey}{0.78}{One gym step in image mode (disc dosing config, one CPU core). The totals are measured; the
+split of the old step into simulator and observation is estimated from two measurements.}
+
+% ---------- 1 ----------
+\sect{1. What happens in one gym step}
+When the agent calls \texttt{env.step(action)}, two things happen:
+\begin{itemize}
+  \item \textbf{The simulator} runs 15 minutes of biology (C++: PhysiCell and BioFVM). Molecules diffuse across a
+  $63\times63$ grid of voxels, cells sense them, move, push each other, divide, die and eat each other. Diffusion is
+  computed in 1,500 tiny steps of 0.01\,min, cell mechanics in 150 steps of 0.1\,min, and cell decisions (phenotype)
+  every 6\,min.
+  \item \textbf{Python builds the observation} that the agent sees: a few numbers (scalar modes) or a stack of
+  $64\times64$ images, one per cell type and per substance.
+\end{itemize}
+Both parts were too slow. Most of the work was in the simulator, but the observation wasted a surprising amount of
+time too.
+
+% ---------- 2 ----------
+\sect{2. The rule we followed: identical results}
+A faster simulator is useless if it quietly changes the biology, or if old and new experiments can no longer be
+compared. So every change had to give \emph{bit-identical} results: not ``close enough'', but the very same numbers,
+down to the last binary digit.
+
+This matters because the simulation is chaotic: a difference in the 16th decimal place of one concentration can change
+which cell divides first, and after a few hours of simulated time the whole tissue looks different. ``Approximately
+equal'' would not prove that nothing changed.
+
+\callout{\textbf{How it was checked}\par
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Output files, byte by byte} (classic PhysiCell runs): all 76 output files of a 12-hour 2D run and all
+  31 files of a 3D run are identical to the old version.
+  \item \textbf{Fingerprints of every step} (physigym runs): at each gym step, the observation and the reward are hashed
+  with SHA-256, a 64-character fingerprint that changes completely if a single bit changes. Old and new give the same
+  fingerprint at every step of every episode tested.
+  \item \textbf{Pixel-by-pixel} comparison of the image observations: 0 different pixels out of 30.7 million.
+\end{itemize}}
+
+% ---------- 3 ----------
+\sect{3. The simulator (C++)}
+Measured on the classic PhysiCell program (2D, one CPU core), the work came in two rounds:
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{} l X r @{}}
+\toprule
+Round & What & Speed-up \\
+\midrule
+Round A & 2D diffusion solver reorganised (commit \texttt{bbade8eb}) & 1.6$\times$ \\
+Round B & Copies removed, mechanics pre-filter, fused x-sweep & 1.3$\times$ on top \\
+\midrule
+ & Both (product of the two) & \textbf{$\approx$ 2.1$\times$} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\fig{fig_2d_cumulative}{0.62}{Classic 2D run, 720 minutes. Each bar adds one change; the labels give the speed-up relative
+to the baseline (2.92\,s to about 2.2\,s).}
+
+\subsection*{3.1 Diffusion: solving many rows at once}
+Diffusion is the biggest cost, about 55--60\% of the simulator's time. BioFVM solves it with the classic ``LOD''
+method: it solves each row of voxels, then each column. Solving one row uses the Thomas algorithm, which walks along the
+row, and each voxel needs the value of the voxel just before it. That chain cannot be split, and on a modern CPU each
+step waits for the previous one (a division takes about 13--15 clock ticks), so most of the CPU sits idle.
+
+\callout{\textbf{The idea.} The 63 rows are independent of each other. The new code walks along 32 rows side by side,
+doing the same operation on all of them at once with vector instructions (AVX2, four numbers per instruction). While one
+division is in progress, the CPU works on the other rows instead of waiting.}
+
+\textbf{The obstacle, and the second idea.} In memory a row is stored as consecutive numbers, so ``the same position in
+32 different rows'' is scattered. The first version copied (transposed) the data into a temporary buffer, solved there
+and copied back. The fused version does that reshuffling on the fly inside the solving loop, so intermediate values stay
+in the CPU's registers. Result: the row solve went from 15.9 to 9.0\,\textmu s on its own.
+
+\fig{fig_xsweep}{0.62}{The row solve (x-sweep) on its own, 4 diffusing substrates. The gain shrinks on the largest grid,
+where the data no longer fits in cache.}
+
+Why the result is identical: each voxel still gets exactly the same arithmetic, in the same order. Only the grouping of
+voxels changes, not how each one is computed.
+
+\subsection*{3.2 Mechanics: skipping pairs of cells that cannot touch}
+At every mechanics step, each cell checks the cells around it to see whether they push or stick to each other. In this
+small domain every cell checks every other cell: about $190\times190$ pairs, 150 times per gym step. For most pairs the
+check ends with ``no effect'', but only after a full calculation.
+
+The new code runs a quick test first. If the distance between two cells is larger than both their pushing range and
+their sticking range, the pair is skipped. The test has a tiny safety margin, so it only skips pairs the full calculation
+would certainly have found to have no effect. Nothing changes except that the skipped work is not done. Gain: about 6\%.
+
+\subsection*{3.3 Not copying things for nothing}
+Some C++ functions received their inputs ``by value'': C++ made a full copy every call and threw it away at the end. One of
+them, which checks whether two voxels are neighbours, copied two lists of numbers for every neighbouring voxel: millions of
+small copies per run. It now receives the inputs ``by reference'' and reads the originals directly, like reading a page of
+a book instead of photocopying the whole book. Gain: about 6\%.
+
+\subsection*{3.4 The 3D solver}
+The 3D diffusion solver had not received the 2D improvements. It now uses the same ideas. A 3D run is 2.7$\times$ faster on
+one core and 2.3$\times$ on six cores, with identical output files. Your physigym setup is 2D, so training is unaffected,
+but it is ready if you move to 3D.
+
+\fig{fig_3d}{0.5}{Classic 3D run, 30 minutes simulated.}
+
+% ---------- 4 ----------
+\sect{4. The observation (Python)}
+This part surprised us. Building the image observation took about 17--20\,ms per gym step, while the actual work
+(sorting a few thousand numbers into pixels) takes microseconds. Almost all the time went into moving data around.
+
+\subsection*{4.1 One Python object per number}
+To read a substance's concentration, Python asked the simulator for a list of lists: one small list
+$[x,y,z,\mathrm{concentration}]$ per voxel. That is 3,969 lists and about 16,000 separate Python number objects per substance,
+created one by one and then converted back into a numpy array, for 5 substances, at every step.
+
+The fix: two new functions in the simulator, \texttt{get\_microenv\_conc} and \texttt{get\_voxel\_centers}, hand Python the
+numbers as one block of raw memory. numpy reads that block directly, without creating any Python objects. Like receiving a
+spreadsheet file instead of 16,000 sticky notes you then have to type back in.
+
+\subsection*{4.2 pandas for tiny problems}
+The images were built with pandas tables: merging five substance tables, grouping voxels by pixel, taking the maximum.
+pandas is excellent for big tables, but each operation has a fixed cost of roughly 0.05--0.1\,ms whatever the size. With a
+dozen operations per image that adds up, and the voxel-to-pixel grouping was recomputed at every step although the grid
+never moves.
+
+The fix: the same formulas written directly on numpy arrays. The cell image uses exactly the same formula for each cell's
+pixel; the substance image takes the maximum per pixel with one numpy call. The macrophage image used to rebuild a search
+tree over the voxel centres on every call; it is now built once and reused.
+
+\fig{fig_observations}{0.82}{Cost of each observation builder per gym step (log scale). Before/after values as measured in
+REPORT.md, part 3.}
+
+\begin{center}
+\begin{tabular}{@{} l r r @{}}
+\toprule
+Part of the observation & Before & Now \\
+\midrule
+Substance images (5 channels) & 15.6\,ms & 0.28\,ms \\
+Macrophage M1/M2 images & 3.5\,ms & 0.45\,ms \\
+Cell images (3 channels) & 1.2\,ms & 0.09\,ms \\
+Scalar substance features (scalar modes) & 7\,ms & 0.17\,ms \\
+\midrule
+\textbf{Whole observation, image mode with M1/M2} & $\approx$ 20\,ms & \textbf{1.4\,ms} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Why the images are identical: the numbers from the simulator are the same; each voxel's and cell's pixel is computed with
+the same formula in the same order; and a maximum or a count of whole cells involves no rounding. Checked: 0 different
+pixels out of 30.7 million.
+
+\textbf{Polars instead of pandas?} pandas now only handles the table of cells (about 0.5\,ms per step, under 1\% of a
+step). Switching would save at most that and would require rewriting every part of the code that uses the cell table.
+Not worth it.
+
+% ---------- 5 ----------
+\sect{5. Episode resets}
+A reset took about 1 second but used only about 25\,ms of computing. The rest was waiting: the original PhysiCell code
+contains \texttt{sleep 1} right after loading the initial cells, a pause meant to let a human read the messages on screen.
+It does nothing to the simulation, so it was removed. A reset now takes 11--24\,ms.
+
+This matters more than it seems: with 12 environments stepping together, one environment that resets makes the other 11
+wait for it.
+
+% ---------- 6 ----------
+\sect{6. Running many environments in parallel}
+The laptop CPU (Intel i7-13800H) has two kinds of core: 6 fast P-cores (each runs two threads, so CPUs 0--11) and 8 slower
+E-cores (CPUs 12--19). Environments step together: each vectorised step waits for the slowest one. An environment on an
+E-core takes up to twice as long and slows all the others.
+
+\fig{fig_throughput}{0.85}{Gym steps per second, influx configuration, one episode per process, before and after the
+changes (REPORT.md, part 1 table). Each environment slows a little when many run at once, because turbo clocks drop and the
+cache is shared.}
+
+\begin{center}
+\begin{tabular}{@{} l r @{}}
+\toprule
+Setup & Gym steps per second (all envs together) \\
+\midrule
+20 envs on all CPUs, yesterday morning's code & 41.5 \\
+20 envs on all CPUs, new code & 62--67 \\
+12 envs on the P-cores only, new code & \textbf{73.4} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+So \texttt{run.py} now defaults to 12 environments on CPUs 0--11 (\texttt{--num\_envs 12 --rl\_threads 0}). The batch-size
+multiplier is 149, so the batch stays near its old size: $149\times12 = 1{,}788$, against $64\times28 = 1{,}792$ before.
+
+% ---------- 7 ----------
+\sect{7. Crashes}
+The repository already had a safety net that switches off environments that crash. To look for causes, the simulator was
+compiled with AddressSanitizer, a tool that stops the program at the first wrong memory access (reading freed memory, or
+outside an array) and says where. About 4,700 gym steps were run under it, both configs, both observation types, short and
+long episodes: no error was found.
+
+Reading the code still revealed one rare crash path, now fixed.
+
+\callout{\textbf{The neighbour lists.} Every cell keeps a list of its neighbours, and the lists are not symmetric: a big
+cell can list a small one without the small one listing it back, because each cell uses its own range. Think of phone
+contacts: A has B's number, but B does not have A's.
+
+When a cell is removed (it dies, or is eaten), the old code told only the cells in its own list to forget it. If B leaves,
+B tells its contacts, but not A. A still points to B, which no longer exists. If A is removed shortly after, the code reads
+B's freed memory and the program can crash.
+
+The fix: when a cell is removed, every cell's list is cleaned, not only the lists of the cells it knew. This costs one quick
+pass over the lists per removed cell. The same problem had already caused a crash at episode reset (fixed earlier); this
+closes it during episodes too. Results are unchanged, because in the tested episodes the dangerous situation never occurred.
+The fix removes the possibility.}
+
+% ---------- 8 ----------
+\sect{8. Tried and not kept}
+\begin{itemize}
+  \item Exact division through multiplications (to avoid the slow division): exact, but not faster here.
+  \item Profile-guided optimisation (the compiler tunes itself on a sample run): +0.7\%, and results were no longer
+  identical, because of the compiler setting in section 9.
+  \item Computing gradients only when needed: changed the results, because cells read gradients at a moment when the field
+  has already moved on.
+  \item Speeding up the SAC learner: left aside on purpose, since training runs on a GPU machine.
+\end{itemize}
+
+% ---------- 9 ----------
+\sect{9. Options that would be faster but change the results}
+These were not done, because they change the numbers. They are listed so that you can decide, with a proper comparison of
+the biology before and after.
+\begin{itemize}
+  \item \textbf{A larger diffusion time step} (0.05--0.1\,min instead of 0.01\,min). Diffusion is about 57\% of the
+  simulator's time and runs 1,500 times per gym step. This could make a step about 1.5--2$\times$ faster (an estimate).
+  The solver stays stable, but concentrations near secreting cells become a little less accurate.
+  \item \textbf{A smaller mechanics voxel} (5\,\textmu m instead of the hard-coded 30\,\textmu m). Today every cell checks
+  every other, so the cost grows with the square of the number of cells. With small voxels it would grow linearly: little
+  gain at about 200 cells, a lot with thousands.
+  \item \textbf{The compiler setting \texttt{-mfpmath=both}}. It lets the compiler compute some numbers on an old unit of
+  the CPU (x87, 80-bit precision), so an unrelated code change can flip the last digit of a result. Switching to
+  \texttt{-mfpmath=sse} would change results once, then keep them stable against future code changes.
+\end{itemize}
+
+% ---------- 10 ----------
+\sect{10. Where to find the details}
+\begin{center}
+\begin{tabularx}{\linewidth}{@{} l X @{}}
+\toprule
+File & Content \\
+\midrule
+\texttt{exploration/perf\_bench/REPORT.md} & Full report: techniques, benchmarks, findings. Observation details are in part 3. \\
+\texttt{exploration/perf\_bench/tools/} & The comparison and profiling tools used \\
+\texttt{exploration/perf\_bench/figures/} & The script that draws the figures in this document \\
+\texttt{git log} (since \texttt{452b69e9}) & One commit per change, each with its measurements \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ---------- Glossary ----------
+\sect{Small glossary}
+\begin{center}
+\begin{tabularx}{\linewidth}{@{} l X @{}}
+\toprule
+Word & Meaning here \\
+\midrule
+Bit-identical & The same numbers down to the last binary digit, not just ``very close''. \\
+Hash / fingerprint & A short code computed from data; any change in the data changes it completely. \\
+Vector instructions (SIMD, AVX2) & CPU instructions that do the same operation on four numbers at once. \\
+Register / cache & The CPU's tiny, very fast memory. Data kept there avoids slow trips to main memory. \\
+Latency & How long an operation takes before its result can be used by the next one. \\
+By value / by reference & Passing a full copy of the data to a function, or letting it read the original. \\
+Pointer / dangling pointer & An address in memory; dangling when the thing it points to has already been deleted. \\
+AddressSanitizer & A checking mode that stops the program at the first wrong memory access. \\
+P-core / E-core & The fast and the efficient (slower) cores of the Intel CPU. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}
