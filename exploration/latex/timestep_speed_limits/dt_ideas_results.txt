@@ -1,0 +1,46 @@
+substrates: ['anti_tumoral_factor', 'pro_tumoral_factor', 'drug_1', 'tumor_molecule', 'cytokine']
+effective cell rates (secretion+uptake)*V_cell/V_voxel:
+  tumor {'tumor_molecule': 3.0}
+  t_cell {'anti_tumoral_factor': 2.0, 'pro_tumoral_factor': 2.0, 'cytokine': 2.0}
+  macrophage {}
+reference convergence (0.002 vs 0.001), max over substrates: 3.40e-06
+
+max relative error (max over substrates) vs fine reference, T = 15 min
+scheme                    0.005     0.01    0.025     0.05      0.1      0.2      0.5        1
+LOD-IMP-LIE             3.2e-03  6.5e-03  1.6e-02  3.2e-02  6.1e-02  1.2e-01  2.5e-01  4.0e-01
+LOD-EXP-LIE             4.7e-03  9.4e-03  2.3e-02  4.6e-02  8.9e-02  1.7e-01  3.3e-01  4.5e-01
+LOD-IMP-STR             2.4e-03  4.8e-03  1.2e-02  2.4e-02  4.7e-02  9.2e-02  2.1e-01  3.6e-01
+LOD-EXP-STR             1.6e-03  3.2e-03  8.0e-03  1.6e-02  3.2e-02  6.5e-02  1.7e-01  3.2e-01
+EXACT-IMP-LIE           1.9e-03  3.8e-03  9.9e-03  2.1e-02  4.4e-02  9.6e-02  2.6e-01  4.4e-01
+EXACT-EXP-LIE           3.7e-03  7.4e-03  1.9e-02  3.7e-02  7.5e-02  1.5e-01  3.2e-01  4.5e-01
+EXACT-EXP-STR           2.7e-05  1.1e-04  7.1e-04  2.8e-03  1.1e-02  4.0e-02  1.7e-01  3.6e-01
+
+baseline accuracy = error of the current setup (LOD-IMP-LIE at dt 0.01) = 6.47e-03
+  LOD-IMP-LIE        dt at equal accuracy = 0.010 min  -> 1.0x fewer steps than 0.01
+  LOD-EXP-LIE        dt at equal accuracy = 0.007 min  -> 0.7x fewer steps than 0.01
+  LOD-IMP-STR        dt at equal accuracy = 0.013 min  -> 1.3x fewer steps than 0.01
+  LOD-EXP-STR        dt at equal accuracy = 0.020 min  -> 2.0x fewer steps than 0.01
+  EXACT-IMP-LIE      dt at equal accuracy = 0.017 min  -> 1.7x fewer steps than 0.01
+  EXACT-EXP-LIE      dt at equal accuracy = 0.009 min  -> 0.9x fewer steps than 0.01
+  EXACT-EXP-STR      dt at equal accuracy = 0.076 min  -> 7.6x fewer steps than 0.01
+
+modelled cost per simulated minute (ms); baseline LOD-IMP-LIE dt=0.01: 6.20 ms
+best choice with dt <= 0.1 (dt_mechanics cap) for a given error budget, speedup vs baseline:
+  same error as today  -> EXACT-EXP-STR    dt=0.05   error 2.8e-03  speedup 1.1x
+  2x today's error     -> LOD-EXP-STR      dt=0.025  error 8.0e-03  speedup 2.2x
+  5x today's error     -> LOD-EXP-STR      dt=0.1    error 3.2e-02  speedup 9.0x
+
+crowding: 3 cells per voxel (sequential, as BioFVM does), max rel error
+  LOD-IMP-LIE         1.1e-02  2.7e-02  5.2e-02  9.4e-02   (dt 0.01, 0.025, 0.05, 0.1)
+  LOD-EXP-STR         5.2e-03  1.3e-02  2.7e-02  5.7e-02   (dt 0.01, 0.025, 0.05, 0.1)
+  EXACT-EXP-STR       2.5e-04  1.6e-03  6.2e-03  2.4e-02   (dt 0.01, 0.025, 0.05, 0.1)
+
+freeze near-static substrate: cytokine D=0.003 vs D=0 (same cells, exact scheme dt=0.05)
+  T=   15 min: max rel error on cytokine = 7.45e-02
+  T=  240 min: max rel error on cytokine = 2.94e-01
+
+bigger voxels: fine 64x64 (dx=1) reference block-averaged vs coarse 32x32 (dx=2), exact scheme dt=0.05
+  max rel error per substrate: {'anti_tumoral_factor': 0.0, 'pro_tumoral_factor': 0.0, 'drug_1': 0.0, 'tumor_molecule': 0.134, 'cytokine': 1.382}
+  effective cell rate factor c: fine 3.00  coarse 0.75 (4x smaller) -> reaction dt limit 4x larger
+
+wrote exploration/dt_ideas_results.json
