@@ -1599,17 +1599,10 @@ def run_async_sac(d_arg):
                             "charts/qf_grad_norm": float(qf_grad_norm),
                             "charts/entropy": (-_lp).mean().item(),
                             "charts/done_frac": _dm.float().mean().item(),
-                            "charts/reward_scale": _rs,
-                            "charts/reward_mean": reward.mean().item(),
-                            "charts/reward_std": reward.std().item(),
                         }
                         if _dm.any():
                             _extra["charts/td_rmse_done"] = (
                                 _td2[_dm].mean().sqrt().item()
-                            )
-                        if (~_dm).any():
-                            _extra["charts/td_rmse_notdone"] = (
-                                _td2[~_dm].mean().sqrt().item()
                             )
                         # Scale-free fit of the critic. The squared TD loss grows with the
                         # spread of the targets as the policy improves, so it cannot show
