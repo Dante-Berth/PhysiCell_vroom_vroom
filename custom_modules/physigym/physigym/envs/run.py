@@ -1592,6 +1592,9 @@ def run_async_sac(d_arg):
                         _, _lp, _ = actor.get_action(state)
                         _extra = {
                             "charts/q1_mean": q1.mean().item(),
+                            # with q1_mean gives the batch bias e_bar = q1_mean - target_mean, hence the split of
+                            # qf1_loss_norm into 1 - EV and the bias share e_bar^2 / var(target)
+                            "charts/target_mean": next_q.mean().item(),
                             "charts/target_std": next_q.std().item(),
                             "charts/qf_grad_norm": float(qf_grad_norm),
                             "charts/entropy": (-_lp).mean().item(),
