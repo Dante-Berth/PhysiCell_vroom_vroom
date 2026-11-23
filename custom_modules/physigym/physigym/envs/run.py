@@ -1307,7 +1307,6 @@ def run_async_sac(d_arg):
             return {
                 f"charts/{tag}_{split}_bias_q1": sm["bias_q1"],
                 f"charts/{tag}_{split}_bias_qmin": sm["bias_qmin"],
-                f"charts/{tag}_{split}_mae_q1": sm["mae_q1"],
             }
 
         while drained < total_timesteps:
@@ -1417,7 +1416,6 @@ def run_async_sac(d_arg):
                     log_dict["charts/test_q_bias"] = float(
                         np.mean(q_errors)
                     )  # + = overestimate
-                    log_dict["charts/test_q_mae"] = float(np.mean(np.abs(q_errors)))
 
                 _cb = stat.get("calib_blocks", None)
                 if _cb is not None and not _graph_obs:
@@ -1594,11 +1592,9 @@ def run_async_sac(d_arg):
                         _, _lp, _ = actor.get_action(state)
                         _extra = {
                             "charts/q1_mean": q1.mean().item(),
-                            "charts/target_mean": next_q.mean().item(),
                             "charts/target_std": next_q.std().item(),
                             "charts/qf_grad_norm": float(qf_grad_norm),
                             "charts/entropy": (-_lp).mean().item(),
-                            "charts/done_frac": _dm.float().mean().item(),
                         }
                         if _dm.any():
                             _extra["charts/td_rmse_done"] = (
@@ -1611,10 +1607,11 @@ def run_async_sac(d_arg):
                         _tvar = next_q.var().item()
                         if _tvar > 0:
                             _extra["charts/qf1_loss_norm"] = qf1_loss.item() / _tvar
+                            # rel_td = TD error / target spread = sqrt(qf1_loss_norm)
+                            _extra["charts/rel_td"] = (qf1_loss.item() / _tvar) ** 0.5
                     run.log(
                         {
                             "charts/qf1_loss": qf1_loss.item(),
-                            "charts/qf2_loss": qf2_loss.item(),
                             "charts/alpha": alpha,
                             **_extra,
                         },
