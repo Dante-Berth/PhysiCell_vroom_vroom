@@ -1831,6 +1831,12 @@ if __name__ == "__main__":
     )
     parser.add_argument("--threshold_max", type=float, default=0.55)
     parser.add_argument(
+        "--ic_reverse",
+        default="false",
+        help="true: train on rectangles and test on network fields (lot 7). "
+        "false (default): train on network fields, test on rectangles (lots 1-6).",
+    )
+    parser.add_argument(
         "--matched_ic",
         default="false",
         help="Sample network_field ICs without replacement so every episode starts "
@@ -2095,8 +2101,8 @@ if __name__ == "__main__":
         "params": params,
         "seed": i_seed,
         "matched": args.matched_ic.lower() == "true",
-        "mode_train": ["network_field"],
-        "mode_test": ["rectangle"],
+        "mode_train": ["rectangle"] if args.ic_reverse.lower() == "true" else ["network_field"],
+        "mode_test": ["network_field"] if args.ic_reverse.lower() == "true" else ["rectangle"],
     }
 
     d_arg = {
