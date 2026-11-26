@@ -665,12 +665,18 @@ def _emit_episode_stats(stats_queue, i, info, ep_ret, local_step, begin_time, ca
     )
 
 
-def run_random_policy(d_arg):
-    """Baseline: run a uniformly random policy, log episode stats, no learning."""
+def run_random_policy(d_arg, zero_dose=False):
+    """Baseline: run a uniformly random policy, log episode stats, no learning.
+
+    zero_dose=True (--mode zero, 2026-11-26): the same loop with the dose component of every action set to the low
+    bound of the action space (no drug); the other components stay random and have no effect without drug. Both
+    modes also write one line per finished episode to <output_dir>/episodes.csv (split, layout family, return,
+    length, decisions so far), so the reference can be read without wandb."""
+    policy_tag = "zero" if zero_dose else "random"
     device_str = (
         "cuda" if d_arg["simulation"]["cuda"] and torch.cuda.is_available() else "cpu"
     )
-    print(f"[random] Running random policy baseline on {device_str}")
+    print(f"[{policy_tag}] Running {policy_tag} policy baseline on {device_str}")
 
     envs = vec_envs(d_arg)
     obs = envs.reset()
@@ -692,9 +698,15 @@ def run_random_policy(d_arg):
     if d_arg["simulation"]["wandb_track"]:
         run = wandb.init(
             project=d_arg["wandb"]["project"] if "wandb" in d_arg else "SAC_ASYNC_TIP",
-            name=Path(output_dir).name,
+            name=f"{policy_tag.upper()}_{Path(output_dir).name}",
             config=d_arg,
         )
+
+    os.makedirs(output_dir, exist_ok=True)
+    ep_csv = open(os.path.join(output_dir, "episodes.csv"), "w")
+    ep_csv.write("split,type_mode,return,length,decisions,dose_spent\n")
+    dose_acc = np.zeros(num_envs, dtype=np.float64)  # drug spent per episode (info["dose_spent"] summed over steps)
+    dose_low = float(np.asarray(envs.action_space.low).ravel()[0])
 
     pbar = tqdm(total=total_steps, dynamic_ncols=True)
 
@@ -706,6 +718,8 @@ def run_random_policy(d_arg):
                 [envs.action_space.sample() for _ in range(num_envs)],
                 dtype=np.float32,
             )
+            if zero_dose:  # component 0 is drug_1_dose in both action modes
+                actions.reshape(num_envs, -1)[:, 0] = dose_low
 
             # Per-env action-repeat latching — same rationale as the SAC actor
             # loop: one env finishing must not truncate the repeat block for the
@@ -717,6 +731,8 @@ def run_random_policy(d_arg):
             for _rep in range(action_repeat):
                 step_obs, step_rewards, step_dones, step_infos = envs.step(actions)
                 accumulated_rewards += step_rewards.astype(np.float32) * (~latched)
+                for _i in np.where(~latched)[0]:
+                    dose_acc[_i] += float(step_infos[_i].get("dose_spent", 0.0))
                 if lat_next_obs is None:
                     if isinstance(step_obs, dict):
                         lat_next_obs = {k: v.copy() for k, v in step_obs.items()}
@@ -802,8 +818,11 @@ def run_random_policy(d_arg):
                     else:
                         for tag, val in log_dict.items():
                             writer.add_scalar(tag, val, local_step)
+                    ep_csv.write(f"{split},{typemode},{ep_ret:.6f},{ep_len},{local_step},{dose_acc[i]:.6f}\n")
+                    dose_acc[i] = 0.0
+                    ep_csv.flush()
                     print(
-                        f"[random] step={local_step}  ep_return={ep_ret:.3f}  "
+                        f"[{policy_tag}] step={local_step}  ep_return={ep_ret:.3f}  "
                         f"ep_len={ep_len}  autocorr={a_autocorr:.3f}  mode={split}/{typemode}"
                     )
                     episode_returns[i] = 0.0
@@ -812,8 +831,9 @@ def run_random_policy(d_arg):
             pbar.update(num_envs - len(envs.dead_envs))
 
     except KeyboardInterrupt:
-        print("[random] Interrupted.")
+        print(f"[{policy_tag}] Interrupted.")
     finally:
+        ep_csv.close()
         pbar.close()
         envs.close()
         writer.close()
@@ -1915,8 +1935,9 @@ if __name__ == "__main__":
         "--mode",
         type=str,
         default="train",
-        choices=["train", "random", "heuristic"],
-        help="'train' runs SAC; 'random' runs a random-policy baseline; "
+        choices=["train", "random", "zero", "heuristic"],
+        help="'train' runs SAC; 'random' runs a random-policy baseline; 'zero' the same with no drug (dose at its "
+        "low bound); "
         "'heuristic' runs the macrophage-aware rule-based baseline "
         "(inject at tumour-adjacent macrophages).",
     )
@@ -2100,6 +2121,8 @@ if __name__ == "__main__":
 
     if args.mode == "random":
         run_random_policy(d_arg=d_arg)
+    elif args.mode == "zero":
+        run_random_policy(d_arg=d_arg, zero_dose=True)
     elif args.mode == "heuristic":
         run_heuristic_policy(d_arg=d_arg)
     else:
