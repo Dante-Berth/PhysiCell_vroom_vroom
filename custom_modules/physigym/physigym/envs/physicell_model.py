@@ -344,7 +344,7 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
 
         elif self.observation_mode == "occupancy_grid":
             # grid_n x grid_n spatial bins per cell type + per substrate
-            # cells: fraction of total population per bin (co-localization aware)
+            # cells: count per bin / normalization_factor (as the scalar counts), so the sum of a channel is the count
             # substrates: mean concentration per bin
             n = self.grid_n
             o_observation_space = spaces.Box(
@@ -1312,8 +1312,10 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         Encodes both cell positions and substrate concentrations into a flat
         grid_n x grid_n occupancy map per channel.
 
-        Cell channels  : fraction of total alive population in each bin.
-                         (normalised by total so values are in [0, 1])
+        Cell channels  : number of alive cells of the type in each bin, divided by normalization_factor (512, the
+                         same constant as the scalar counts), so the sum of a channel is count / 512 and the
+                         absolute size of each population is kept (2026-11-26: it was divided by the total
+                         number of alive cells, which kept only the composition).
         Substrate channels: mean concentration in each bin, clipped to [0, 1].
 
         Shape: (cell_type_count + substrate_count) * grid_n * grid_n
@@ -1323,7 +1325,6 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
         n = self.grid_n
         n_types = self.cell_type_count
         n_subs = self.substrate_count
-        total_cells = max(len(self.df_alive), 1)
 
         cell_grid = np.zeros((n_types, n, n), dtype=np.float32)
         for s_cell_type, i_id in self.cell_type_to_id.items():
@@ -1341,7 +1342,7 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
                 .clip(0, n - 1)
             )
             np.add.at(cell_grid[i_id], (xi, yi), 1.0)
-        cell_grid /= total_cells  # normalise → each value in [0, 1]
+        cell_grid /= self.kwargs["normalization_factor"]  # same scale as the scalar counts; sum of a channel = count / 512
 
         subs_grid = np.zeros((n_subs, n, n), dtype=np.float32)
         counts = np.zeros((n, n), dtype=np.float32)
