@@ -342,7 +342,7 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
                 dtype=np.float32,
             )
 
-        elif self.observation_mode == "occupancy_grid":
+        elif self.observation_mode in ("occupancy_grid", "occupancy_grid_cnn"):
             # grid_n x grid_n spatial bins per cell type + per substrate
             # cells: count per bin / normalization_factor (as the scalar counts), so the sum of a channel is the count
             # substrates: mean concentration per bin
@@ -1524,7 +1524,7 @@ class ModelPhysiCellEnv(CorePhysiCellEnv):
                 ]
             )
 
-        elif self.observation_mode == "occupancy_grid":
+        elif self.observation_mode in ("occupancy_grid", "occupancy_grid_cnn"):
             o_observation = self.get_occupancy_grid()
 
         elif self.observation_mode == "relational":

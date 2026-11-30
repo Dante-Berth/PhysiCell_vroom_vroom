@@ -3,6 +3,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch_geometric.nn import GATConv, global_mean_pool
 import numpy as np
+
+GRID_N = 8  # bins per side of occupancy_grid (physicell_model.py grid_n default)
+
 ###########################
 # Classes Neural Networks #
 ###########################
@@ -278,6 +281,7 @@ class FeatureExtractor(nn.Module):
 
         self.is_graph = cfg["is_graph"]
         self.is_image = False
+        self.is_grid_cnn = False
         self.standardise = False
         self.is_tranformer_node = (
             True if "transformer" in cfg["observation_mode"] else False
@@ -298,6 +302,23 @@ class FeatureExtractor(nn.Module):
             else:
                 self.feature_extractor = RLSetEncoder(input_dim=obs_shape[-1])
 
+            self.feature_size = self._get_feature_size(obs_shape)
+        elif cfg["observation_mode"] == "occupancy_grid_cnn":
+            # Same flat 512-vector as occupancy_grid (stored as float32 in the replay buffer: a 3-D observation would
+            # be stored as uint8 and the cell bins, count / 512 per bin, would round to 0). Reshaped here to
+            # (channels, 8, 8) and read by the Impala encoder of the image modes, WITHOUT PixelPreprocess (values are
+            # already in [0, 1], not pixels in [0, 255]). Isolates network (CNN vs MLP) from resolution (8 vs 64).
+            n = GRID_N
+            assert len(obs_shape) == 1 and obs_shape[0] % (n * n) == 0, obs_shape
+            self.grid_shape = (obs_shape[0] // (n * n), n, n)
+            self.is_grid_cnn = True
+            self.feature_extractor = nn.Sequential(
+                nn.Unflatten(1, self.grid_shape),
+                ImpalaBlock(self.grid_shape[0], 16),
+                ImpalaBlock(16, 32),
+                ImpalaBlock(32, 32),
+                nn.Flatten(),
+            )
             self.feature_size = self._get_feature_size(obs_shape)
         else:
             self.is_image = len(obs_shape) == 3  # (C, H, W)
@@ -342,7 +363,7 @@ class FeatureExtractor(nn.Module):
             return int(np.prod(out.shape[1:]))
 
     def forward(self, x):
-        if self.is_image or self.is_tranformer_node:
+        if self.is_image or self.is_tranformer_node or self.is_grid_cnn:
             x = self.feature_extractor(x)  # Apply CNN
             x = x.view(x.size(0), -1)  # Flatten
         elif self.is_graph:

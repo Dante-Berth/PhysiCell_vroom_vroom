@@ -155,6 +155,7 @@ COMPOSITES = {
     "relational": ["relational"],
     "cross_nn_relational": ["relational", "cross_nn"],
     "occupancy_grid": ["occupancy"],
+    "occupancy_grid_cnn": ["occupancy"],
     "img_mc_cells": ["img_cells"],
     "img_mc_substrates": ["img_subs"],
     "img_mc_cells_substrates": ["img_cells", "img_subs"],
