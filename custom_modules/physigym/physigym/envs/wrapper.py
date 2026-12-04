@@ -313,6 +313,12 @@ def _render_frame(
 # ============================================================
 
 
+
+# Radius without restriction (critic study, 2026-12-04). Off by default: the trees and lots before it are unchanged.
+RADIUS_FREE = os.environ.get("PHYSIGYM_RADIUS_FREE", "0") == "1"
+if RADIUS_FREE:
+    print("[wrapper] PHYSIGYM_RADIUS_FREE=1: radius on [0, max_radius], no per-decision radius limit")
+
 class PhysiCellModelWrapper(gym.Wrapper):
     def __init__(
         self,
@@ -373,6 +379,9 @@ class PhysiCellModelWrapper(gym.Wrapper):
         # for "targeted" mode components are [dose, x_norm, y_norm, radius_norm]
         if action_delta_max is not None:
             self._action_delta_max = np.asarray(action_delta_max, dtype=np.float32)
+            # PHYSIGYM_RADIUS_FREE=1 (2026-12-04): no per-decision limit on the radius component
+            if RADIUS_FREE and len(self._action_delta_max) > 3:
+                self._action_delta_max[3] = 1.0
         else:
             self._action_delta_max = None
 
@@ -690,8 +699,11 @@ class PhysiCellModelWrapper(gym.Wrapper):
                 self.env.unwrapped.y_min
                 + d_action["drug_1_y"] * self.env.unwrapped.height
             )
-            radius_min_norm = 0.05  # floor: ~5% of max_radius
-            radius_max_norm = 0.20  # ceiling: ~20% of max_radius (precise drops)
+            if RADIUS_FREE:  # PHYSIGYM_RADIUS_FREE=1: radius on [0, max_radius]; at 1 the disc covers the domain
+                radius_min_norm, radius_max_norm = 0.0, 1.0
+            else:
+                radius_min_norm = 0.05  # floor: ~5% of max_radius
+                radius_max_norm = 0.20  # ceiling: ~20% of max_radius (precise drops)
             d_action["drug_1_radius"] = (
                 radius_min_norm
                 + d_action["drug_1_radius"] * (radius_max_norm - radius_min_norm)
