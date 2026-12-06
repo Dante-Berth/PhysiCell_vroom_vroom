@@ -33,7 +33,7 @@ simulation step: diffusion ~57%, mechanics ~12%, gradients ~8%. Observation buil
 after part 1, after part 2). `run.py` therefore defaults to `--num_envs 12 --rl_threads 0`. Envs on E-cores
 run ~1.6× slower and set the pace of a synchronous vec-env.
 
-Against pristine upstream PhysiCell on its 17 sample projects the BioFVM changes alone are **2.5× faster on average on one thread (1.0–8.8×)** and the full fork **3.1×**, see [below](#against-upstream-physicell-the-sample-projects).
+Against pristine upstream PhysiCell on its 17 sample projects the BioFVM changes alone are **2.5× faster on average on one thread (1.0–8.8×)** and the full fork **3.1×** (3.2× after the December commits), see [below](#against-upstream-physicell-the-sample-projects).
 
 The part 3 observation code is also in the PhysiGym repo models (mock-simulator check only, see REPORT.md part 3).
 
@@ -78,6 +78,35 @@ The part 3 observation code is also in the PhysiGym repo models (mock-simulator 
 - **Idle machine:** one project at a time, `taskset` to one P-core, `OMP_NUM_THREADS=1`, same simulated time for all three builds.
 - **6 threads:** pinned to the 6 physical P-cores. **All 17 at once:** every project on its own CPU (0–16, which includes E-cores); the builds of a project alternate on the *same* CPU, so the ratio stays fair. The speedup drops a little when the machine is full (the L3 cache and turbo budget are shared).
 - **Not timed: the 1 s start-up sleep.** Upstream runs `system("sleep 1")` after every CSV cell load (`modules/PhysiCell_geometry.cpp`); the fork removed it (`dc998f4c`). That second is a real saving at start-up, but it is not simulation speed, and in short runs it dominated: a first version of these tables credited `custom_division` 7.4× and `asymmetric_division` 12.4×, now 3.1× and 8.3×. Every build is therefore run with a no-op `sleep` first on `PATH` (`fakebin/sleep`; `system()` finds it through `PATH`), which leaves the upstream binaries untouched. The first measurements are kept in `exploration/perf_bench/sample_projects/results/with_sleep/`.
+
+### Re-run 2026-12-06 (fork at `fa8c95d5`: lazy gradients, inlined secretion, SIMD velocity pre-filter)
+
+Same method and builds as above; raw data `results/dec_1t.json`, `results/dec_6t.json`. Machine load was up to 3 during the run, so single numbers move by a few percent (`interactions` upstream read 17.6 s against 11.1 s in November); compare the ratios, not the seconds.
+
+| project | upstream (s) | BioFVM only (s) | full fork (s) | Nov. full fork | 6 threads: BioFVM only / full |
+|---|---|---|---|---|---|
+| template | 8.08 | 0.77 (10.5×) | 0.77 (**10.5×**) | 0.87 (9.3×) | 2.7× / 2.7× |
+| asymmetric_division | 3.02 | 0.37 (8.3×) | 0.32 (**9.5×**) | 0.37 (8.3×) | 2.6× / 2.4× |
+| episode | 9.34 | 1.97 (4.7×) | 1.92 (**4.9×**) | 2.02 (4.6×) | 3.5× / 3.2× |
+| biorobots | 9.55 | 2.48 (3.9×) | 1.97 (**4.8×**) | 2.02 (4.7×) | 2.8× / 2.9× |
+| pred_prey_farmer | 8.39 | 2.42 (3.5×) | 2.22 (**3.8×**) | 2.37 (3.6×) | 2.1× / 2.2× |
+| heterogeneity | 10.10 | 4.33 (2.3×) | 2.97 (**3.4×**) | 3.02 (3.3×) | 2.1× / 2.5× |
+| cancer_immune | 18.53 | 6.94 (2.7×) | 5.58 (**3.3×**) | 5.74 (3.2×) | 3.9× / 4.4× |
+| worm | 4.38 | 1.87 (2.3×) | 1.37 (**3.2×**) | 1.42 (3.1×) | 1.8× / 1.8× |
+| celltypes3 | 9.14 | 3.17 (2.9×) | 2.92 (**3.1×**) | 3.02 (3.0×) | 1.6× / 1.6× |
+| custom_division | 0.82 | 0.27 (3.1×) | 0.27 (**3.1×**) | 0.27 (3.1×) | 1.2× / 1.2× |
+| cancer_biorobots | 9.54 | 4.48 (2.1×) | 3.13 (**3.0×**) | 3.18 (3.0×) | 2.0× / 2.4× |
+| immune_function | 1.77 | 0.77 (2.3×) | 0.72 (**2.5×**) | 0.72 (2.4×) | 1.8× / 1.7× |
+| mechano | 8.23 | 4.67 (1.8×) | 3.52 (**2.3×**) | 2.32 (2.4×) | 1.5× / 1.9× |
+| interactions | 17.64 | 10.48 (1.7×) | 8.13 (**2.2×**) | 5.78 (1.9×) | 1.5× / 1.7× |
+| virus_macrophage | 9.18 | 6.38 (1.4×) | 5.09 (**1.8×**) | 5.33 (1.7×) | 1.2× / 1.3× |
+| rules_sample | 7.19 | 5.79 (1.2×) | 4.18 (**1.7×**) | 4.33 (1.7×) | 1.2× / 1.5× |
+| physimess | 8.98 | 9.03 (1.0×) | 8.89 (**1.0×**) | 8.94 (1.0×) | 1.0× / 1.0× |
+| **geometric mean** | | **2.67×** | **3.19×** | 3.05× | 1.89× / 2.00× |
+
+- One thread: full fork **3.05× → 3.19×**. The gain is where cells interact: `heterogeneity` 3.3→3.4×, `worm` 3.1→3.2×, `mechano` 2.4→2.3× (upstream sample faster this time), `rules_sample` 1.7×, `interactions` 2.2×. Diffusion-only projects (`template`, `asymmetric_division`) are unchanged by these commits.
+- 6 threads: 2.00× geometric mean, unchanged within noise; at 6 threads most projects run in 1–3 s, where start-up and output dominate.
+
 - Everything else as shipped: saves reduced to the first and last frame, SVG off, the projects' own configs.
 
 ![Share of the speedup that comes from BioFVM](docs/img/sample_projects_biofvm_share.png)
