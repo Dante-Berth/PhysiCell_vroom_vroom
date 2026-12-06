@@ -104,7 +104,7 @@ Same method and builds as above; raw data `results/dec_1t.json`, `results/dec_6t
 | physimess | 8.98 | 9.03 (1.0×) | 8.89 (**1.0×**) | 8.94 (1.0×) | 1.0× / 1.0× |
 | **geometric mean** | | **2.67×** | **3.19×** | 3.05× | 1.89× / 2.00× |
 
-- One thread: full fork **3.05× → 3.19×**. The gain is where cells interact: `heterogeneity` 3.3→3.4×, `worm` 3.1→3.2×, `mechano` 2.4→2.3× (upstream sample faster this time), `rules_sample` 1.7×, `interactions` 2.2×. Diffusion-only projects (`template`, `asymmetric_division`) are unchanged by these commits.
+- One thread: full fork **3.05× → 3.19×**. The gain is where cells interact: `heterogeneity` 3.3→3.4×, `worm` 3.1→3.2×, `mechano` 2.4→2.3× (all three builds ran ~50% slower than in November, load), `rules_sample` 1.7×, `interactions` 2.2×. Diffusion-only projects (`template`, `asymmetric_division`) are unchanged by these commits.
 - 6 threads: 2.00× geometric mean, unchanged within noise; at 6 threads most projects run in 1–3 s, where start-up and output dominate.
 
 - Everything else as shipped: saves reduced to the first and last frame, SVG off, the projects' own configs.
