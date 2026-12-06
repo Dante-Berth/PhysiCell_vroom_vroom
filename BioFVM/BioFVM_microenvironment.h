@@ -124,8 +124,29 @@ class Microenvironment
 	// gradient_snapshot and starts a new epoch; a voxel is filled from the snapshot on
 	// its first read in that epoch. Stamp 2*epoch = filled, 2*epoch-1 = being filled.
 	std::vector<double> gradient_snapshot;
-	std::unique_ptr< std::atomic<unsigned int>[] > gradient_stamp;
-	unsigned int gradient_stamp_size = 0;
+	// Copyable (upstream code copies Microenvironment by value): a copy takes the stamps,
+	// so its unfilled voxels fill from its own copy of the snapshot.
+	struct Gradient_Stamps
+	{
+		std::unique_ptr< std::atomic<unsigned int>[] > p;
+		unsigned int size = 0;
+		Gradient_Stamps() = default;
+		Gradient_Stamps( const Gradient_Stamps& o ) { *this = o; }
+		Gradient_Stamps& operator=( const Gradient_Stamps& o )
+		{
+			if( this == &o ) { return *this; }
+			resize( o.size );
+			for( unsigned int n=0; n < size; n++ ) { p[n].store( o.p[n].load( std::memory_order_relaxed ), std::memory_order_relaxed ); }
+			return *this;
+		}
+		void resize( unsigned int n )
+		{
+			p.reset( n ? new std::atomic<unsigned int>[n] : nullptr );
+			size = n;
+			for( unsigned int i=0; i < n; i++ ) { p[i].store( 0, std::memory_order_relaxed ); }
+		}
+	};
+	Gradient_Stamps gradient_stamp;
 	unsigned int gradient_epoch = 0;
 	bool gradient_lazy_active = false;
 	void ensure_gradient_filled( unsigned int n );

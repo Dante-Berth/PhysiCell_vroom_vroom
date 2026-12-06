@@ -1144,12 +1144,7 @@ void Microenvironment::compute_all_gradient_vectors( void )
 	const unsigned int nv_g = mesh.voxels.size();
 	const size_t n_field = (size_t)number_of_densities() * nv_g;
 	gradient_snapshot.assign( soa_p, soa_p + n_field );
-	if( gradient_stamp_size != nv_g )
-	{
-		gradient_stamp.reset( new std::atomic<unsigned int>[nv_g] );
-		for( unsigned int n=0; n < nv_g; n++ ) { gradient_stamp[n].store( 0, std::memory_order_relaxed ); }
-		gradient_stamp_size = nv_g;
-	}
+	if( gradient_stamp.size != nv_g ) { gradient_stamp.resize( nv_g ); }
 	gradient_epoch++;
 	gradient_lazy_active = true;
 	gradient_vector_computed.assign( nv_g, true );
@@ -1159,7 +1154,7 @@ void Microenvironment::ensure_gradient_filled( unsigned int n )
 {
 	const unsigned int done = 2*gradient_epoch;
 	const unsigned int busy = done - 1;
-	std::atomic<unsigned int>& stamp = gradient_stamp[n];
+	std::atomic<unsigned int>& stamp = gradient_stamp.p[n];
 	unsigned int seen = stamp.load( std::memory_order_acquire );
 	while( seen != done )
 	{

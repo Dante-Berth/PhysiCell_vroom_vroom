@@ -53,12 +53,13 @@ int check( int nx, int ny, int nz )
 		M.compute_all_gradient_vectors();
 		const std::vector<double> want = expected_gradients( M, nx, ny, nz, h );
 		M.simulate_diffusion_decay( 0.1 ); // the field moves on; gradients must not
+		Microenvironment C = M; // upstream code copies by value; a copy must read the same gradients
 		const int nv = M.number_of_voxels();
 		#pragma omp parallel for reduction(+:failures) schedule(dynamic,1)
 		for( int r=0; r<4*nv; r++ )
 		{
 			const int n = r % nv;
-			const std::vector<gradient>& gv = M.gradient_vector( n );
+			const std::vector<gradient>& gv = ( r / nv ) % 2 ? C.gradient_vector( n ) : M.gradient_vector( n );
 			for( int q=0; q<3; q++ ) for( int a=0; a<3; a++ )
 			{
 				const double w = want[ ( (size_t)n*3 + q )*3 + a ];
