@@ -100,6 +100,19 @@ class Cell_Container : public BioFVM::Agent_Container
 	void initialize(double x_start, double x_end, double y_start, double y_end, double z_start, double z_end , double dx, double dy, double dz);
 	std::vector<std::vector<Cell*> > agent_grid;
 	std::vector<std::vector<Cell*> > agents_in_outer_voxels;
+
+	// Packed copy of agent_grid for the mechanics pre-filter (see standard_update_cell_velocity).
+	// Valid only during the velocity loop of update_all_cells: positions, radii and
+	// mechanics parameters do not change there. Voxel v holds entries [start[v], start[v+1]).
+	struct Mechanics_Probe
+	{
+		std::vector<int> start;
+		std::vector<Cell*> cell;
+		std::vector<double> x, y, z, r, s, rep; // s = relative max adhesion distance * r
+		bool valid = false;
+	};
+	Mechanics_Probe mechanics_probe;
+	void build_mechanics_probe( void );
 	
 	void update_all_cells(double t);
 	void update_all_cells(double t, double dt);

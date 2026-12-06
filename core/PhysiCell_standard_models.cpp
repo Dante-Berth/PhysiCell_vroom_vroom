@@ -660,13 +660,52 @@ void standard_update_cell_velocity( Cell* pCell, Phenotype& phenotype, double dt
 		pCell->add_potentials( other );
 	};
 
-	//First check the neighbors in my current voxel
-	std::vector<Cell*>::iterator neighbor;
-	std::vector<Cell*>::iterator end = pCell->get_container()->agent_grid[pCell->get_current_mechanics_voxel_index()].end();
-	for(neighbor = pCell->get_container()->agent_grid[pCell->get_current_mechanics_voxel_index()].begin(); neighbor != end; ++neighbor)
+	// With the container's packed probe, the no-effect test runs as one SIMD pass over a
+	// voxel; pairs are then visited in agent_grid order, as below.
+	const Cell_Container::Mechanics_Probe& probe = pCell->get_container()->mechanics_probe;
+	static thread_local std::vector<unsigned char> no_effect;
+	auto visit_voxel = [&]( int v )
 	{
-		visit(*neighbor);
-	}
+		if( !probe.valid )
+		{
+			for( Cell* other : pCell->get_container()->agent_grid[v] ) { visit( other ); }
+			return;
+		}
+		const int b = probe.start[v], n = probe.start[v+1] - b;
+		if( (int) no_effect.size() < n ) { no_effect.resize( n ); }
+		const double* __restrict__ px = probe.x.data() + b;
+		const double* __restrict__ py = probe.y.data() + b;
+		const double* __restrict__ pz = probe.z.data() + b;
+		const double* __restrict__ pr = probe.r.data() + b;
+		const double* __restrict__ ps = probe.s.data() + b;
+		const double* __restrict__ prep = probe.rep.data() + b;
+		unsigned char* __restrict__ ne = no_effect.data();
+		const double x0 = my_p[0], y0 = my_p[1], z0 = my_p[2];
+		const double r0 = my_r, s0 = my_s, rep0 = my_rep;
+		#pragma omp simd
+		for( int k=0; k < n; k++ )
+		{
+			const double d0 = x0 - px[k], d1 = y0 - py[k], d2 = z0 - pz[k];
+			const double dist2 = d0*d0 + d1*d1 + d2*d2;
+			const double R = r0 + pr[k];
+			const double S = s0 + ps[k];
+			const double L = ( R > S ) ? R : S;
+			const double rep = rep0 * prep[k];
+			ne[k] = ( dist2 > L*L*(1.0 + 1e-12) ) & ( rep >= 0.0 ) & ( rep <= 1.7976931348623157e308 );
+		}
+		Cell* const* pc = probe.cell.data() + b;
+		for( int k=0; k < n; k++ )
+		{
+			Cell* other = pc[k];
+			if( other == pCell ) { continue; }
+			if( ne[k] ) { skipped_last = other; continue; }
+			skipped_last = NULL;
+			pCell->add_potentials( other );
+		}
+	};
+
+	//First check the neighbors in my current voxel
+	visit_voxel( pCell->get_current_mechanics_voxel_index() );
 	std::vector<int>::iterator neighbor_voxel_index;
 	std::vector<int>::iterator neighbor_voxel_index_end = 
 		pCell->get_container()->underlying_mesh.moore_connected_voxel_indices[pCell->get_current_mechanics_voxel_index()].end();
@@ -678,11 +717,7 @@ void standard_update_cell_velocity( Cell* pCell, Phenotype& phenotype, double dt
 	{
 		if(!is_neighbor_voxel(pCell, pCell->get_container()->underlying_mesh.voxels[pCell->get_current_mechanics_voxel_index()].center, pCell->get_container()->underlying_mesh.voxels[*neighbor_voxel_index].center, *neighbor_voxel_index))
 			continue;
-		end = pCell->get_container()->agent_grid[*neighbor_voxel_index].end();
-		for(neighbor = pCell->get_container()->agent_grid[*neighbor_voxel_index].begin();neighbor != end; ++neighbor)
-		{
-			visit(*neighbor);
-		}
+		visit_voxel( *neighbor_voxel_index );
 	}
 	// add_potentials always overwrites the scratch `displacement`; keep its final value
 	if( skipped_last != NULL )

@@ -120,6 +120,29 @@ void Cell_Container::update_all_cells(double t)
 	return; 
 }
 
+void Cell_Container::build_mechanics_probe( void )
+{
+	Mechanics_Probe& m = mechanics_probe;
+	const size_t n_vox = agent_grid.size();
+	m.start.resize( n_vox + 1 );
+	m.cell.clear(); m.x.clear(); m.y.clear(); m.z.clear(); m.r.clear(); m.s.clear(); m.rep.clear();
+	for( size_t v=0; v < n_vox; v++ )
+	{
+		m.start[v] = (int) m.cell.size();
+		for( Cell* c : agent_grid[v] )
+		{
+			const double r = c->phenotype.geometry.radius;
+			m.cell.push_back( c );
+			m.x.push_back( c->position[0] ); m.y.push_back( c->position[1] ); m.z.push_back( c->position[2] );
+			m.r.push_back( r );
+			m.s.push_back( c->phenotype.mechanics.relative_maximum_adhesion_distance * r );
+			m.rep.push_back( c->phenotype.mechanics.cell_cell_repulsion_strength );
+		}
+	}
+	m.start[n_vox] = (int) m.cell.size();
+	m.valid = true;
+}
+
 void Cell_Container::update_all_cells(double t, double phenotype_dt_ , double mechanics_dt_ , double diffusion_dt_ )
 {
 	// secretions and uptakes. Syncing with BioFVM is automated. 
@@ -238,6 +261,7 @@ void Cell_Container::update_all_cells(double t, double phenotype_dt_ , double me
 		
 		// update velocities 
 		
+		build_mechanics_probe();
 		#pragma omp parallel for 
 		for( int i=0; i < (*all_cells).size(); i++ )
 		{
@@ -245,6 +269,7 @@ void Cell_Container::update_all_cells(double t, double phenotype_dt_ , double me
 			if( pC->functions.update_velocity && pC->is_out_of_domain == false && pC->is_movable )
 			{ pC->functions.update_velocity( pC,pC->phenotype,time_since_last_mechanics ); }
 		}
+		mechanics_probe.valid = false;
 
 		// new March 2023: 
 		// dynamic spring attachments, followed by built-in springs
