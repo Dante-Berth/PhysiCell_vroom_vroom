@@ -880,12 +880,6 @@ void Microenvironment::display_information( std::ostream& os )
 	return; 
 }
 	
-unsigned int Microenvironment::number_of_densities( void )
-{ return (*p_density_vectors)[0].size(); }
-
-unsigned int Microenvironment::number_of_voxels( void )
-{ return mesh.voxels.size(); }
-
 unsigned int Microenvironment::number_of_voxel_faces( void )
 { return mesh.voxel_faces.size(); } 
 

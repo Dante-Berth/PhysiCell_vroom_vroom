@@ -215,8 +215,8 @@ class Microenvironment
 		
 	/*! functions to simplify size queries */ 
 	
-	unsigned int number_of_densities( void ); 
-	unsigned int number_of_voxels( void ); 
+	unsigned int number_of_densities( void ) { return (*p_density_vectors)[0].size(); }
+	unsigned int number_of_voxels( void ) { return mesh.voxels.size(); }
 	unsigned int number_of_voxel_faces( void ); 
 
  	
@@ -235,7 +235,7 @@ class Microenvironment
 	double* get_soa_p( void ) { return soa_p; } // raw SoA pointer for hot-path agent access
 	// Public hot-path guard: flush pending AoS writes into SoA before a writer touches
 	// get_soa_p() (e.g. SoA-direct secretion after a cell sensed the field this step).
-	void sync_soa_before_soa_write( void ) { sync_soa_from_aos_if_dirty(); }
+	void sync_soa_before_soa_write( void ) { if( aos_dirty ) { sync_soa_from_aos_if_dirty(); } }
 	void add_density( void );
 	void add_density( std::string name , std::string units );
 	void add_density( std::string name , std::string units, double diffusion_constant, double decay_rate ); 

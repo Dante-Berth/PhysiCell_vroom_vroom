@@ -123,6 +123,8 @@ void Cell_Container::update_all_cells(double t)
 void Cell_Container::update_all_cells(double t, double phenotype_dt_ , double mechanics_dt_ , double diffusion_dt_ )
 {
 	// secretions and uptakes. Syncing with BioFVM is automated. 
+	// Flush pending AoS writes once here, so no thread packs the field inside the loop.
+	microenvironment.sync_soa_before_soa_write();
 
 	#pragma omp parallel for 
 	for( int i=0; i < (*all_cells).size(); i++ )
