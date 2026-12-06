@@ -23,6 +23,7 @@ unless stated. "Step" is one gym step (15 simulated minutes), including Python a
 | 2026-11 part 2 | by-ref hot calls, exact mechanics pre-filter, fused x-sweep, 3D LOD vectorised | 71.6 → 57.0 ms/step (1.26×); 3D 2.7× (1 thread) / 2.3× (6 threads) | 10 episodes + all classic 2D/3D outputs byte-identical |
 | 2026-11 part 3 | observations: raw-buffer substrate getters, numpy binning, cached KD-tree | image modes 67.2 → 51.0 ms/step (1.27–1.39×); scalar modes ~57 → ~49 ms | 0 / 30.7 M pixels differ, episode hashes identical |
 | 2026-11 part 4 | removed the 1 s sleep after loading cells; fixed two neighbour-list use-after-free crashes (reset and mid-episode) | reset 1030 → 11–24 ms | 97/97 step hashes, AddressSanitizer clean |
+| 2026-12 | lazy gradients: `compute_all_gradient_vectors` snapshots the field (22 → 2.3 µs/call), each voxel is filled on its first read; `log_output` takes the microenvironment by `const&` instead of copying it | classic disc run 4.298 → 3.945 s (1.09×, 1 thread, median of 7); ~1.03× at 6 threads | disc + influx: 11/11 output files identical; `make test-gradients` |
 
 **Net, one env:** 110.9 ms → ~49 ms per gym step since 2026-11-17 (~2.3×). ~49 ms of that is now the C++
 simulation step: diffusion ~57%, mechanics ~12%, gradients ~8%. Observation building is 0.4–1.4 ms.

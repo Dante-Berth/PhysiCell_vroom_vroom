@@ -1091,7 +1091,9 @@ void Microenvironment::update_rates( void )
 std::vector<gradient>& Microenvironment::gradient_vector(int i, int j, int k)
 {
 	int n = voxel_index(i,j,k);
-	if( gradient_vector_computed[n] == false )
+	if( gradient_lazy_active )
+	{ ensure_gradient_filled( n ); }
+	else if( gradient_vector_computed[n] == false )
 	{
 		compute_gradient_vector( n );
 	}
@@ -1102,7 +1104,9 @@ std::vector<gradient>& Microenvironment::gradient_vector(int i, int j, int k)
 std::vector<gradient>& Microenvironment::gradient_vector(int i, int j )
 {
 	int n = voxel_index(i,j,0);
-	if( gradient_vector_computed[n] == false )
+	if( gradient_lazy_active )
+	{ ensure_gradient_filled( n ); }
+	else if( gradient_vector_computed[n] == false )
 	{
 		compute_gradient_vector( n );
 	}
@@ -1113,7 +1117,9 @@ std::vector<gradient>& Microenvironment::gradient_vector(int i, int j )
 std::vector<gradient>& Microenvironment::gradient_vector(int n )
 {
 	// if the gradient has not yet been computed, then do it!
-	if( gradient_vector_computed[n] == false )
+	if( gradient_lazy_active )
+	{ ensure_gradient_filled( n ); }
+	else if( gradient_vector_computed[n] == false )
 	{
 		compute_gradient_vector( n );
 	}
@@ -1125,7 +1131,9 @@ std::vector<gradient>& Microenvironment::gradient_vector(int n )
 std::vector<gradient>& Microenvironment::nearest_gradient_vector( std::vector<double>& position )
 {
 	int n = nearest_voxel_index( position );
-	if( gradient_vector_computed[n] == false )
+	if( gradient_lazy_active )
+	{ ensure_gradient_filled( n ); }
+	else if( gradient_vector_computed[n] == false )
 	{
 		compute_gradient_vector( n );
 	}
@@ -1135,86 +1143,76 @@ std::vector<gradient>& Microenvironment::nearest_gradient_vector( std::vector<do
 
 void Microenvironment::compute_all_gradient_vectors( void )
 {
-	static double inv_dx = 0.0;
-	static double inv_dy = 0.0;
-	static double inv_dz = 0.0;
-	static double inv_two_dx = 0.0;
-	static double inv_two_dy = 0.0;
-	static double inv_two_dz = 0.0;
-	static bool gradient_constants_defined = false;
-	if( gradient_constants_defined == false )
-	{
-		inv_dx     = 1.0 / mesh.dx;
-		inv_dy     = 1.0 / mesh.dy;
-		inv_dz     = 1.0 / mesh.dz;
-		inv_two_dx = 1.0 / ( 2.0 * mesh.dx );
-		inv_two_dy = 1.0 / ( 2.0 * mesh.dy );
-		inv_two_dz = 1.0 / ( 2.0 * mesh.dz );
-		gradient_constants_defined = true;
-	}
-
-	// Gradients read soa_p directly. If a cell SENSED the field this step, an AoS
-	// accessor set aos_dirty (AoS holds writes not yet flushed into SoA), leaving
-	// soa_p stale here. Flush AoS->SoA first so gradients differentiate the
-	// authoritative field — matching the reference, which reads the live AoS.
-	// (No-op in the common case where aos_dirty is false.)
+	// Flush pending AoS writes (a cell sensed the field this step) so the snapshot is
+	// the authoritative field, as the reference reads the live AoS.
 	sync_soa_from_aos_if_dirty();
 
+	const unsigned int nv_g = mesh.voxels.size();
+	const size_t n_field = (size_t)number_of_densities() * nv_g;
+	gradient_snapshot.assign( soa_p, soa_p + n_field );
+	if( gradient_stamp_size != nv_g )
+	{
+		gradient_stamp.reset( new std::atomic<unsigned int>[nv_g] );
+		for( unsigned int n=0; n < nv_g; n++ ) { gradient_stamp[n].store( 0, std::memory_order_relaxed ); }
+		gradient_stamp_size = nv_g;
+	}
+	gradient_epoch++;
+	gradient_lazy_active = true;
+	gradient_vector_computed.assign( nv_g, true );
+}
+
+void Microenvironment::ensure_gradient_filled( unsigned int n )
+{
+	const unsigned int done = 2*gradient_epoch;
+	const unsigned int busy = done - 1;
+	std::atomic<unsigned int>& stamp = gradient_stamp[n];
+	unsigned int seen = stamp.load( std::memory_order_acquire );
+	while( seen != done )
+	{
+		if( seen != busy && stamp.compare_exchange_weak( seen, busy, std::memory_order_acquire ) )
+		{
+			fill_gradient_from_snapshot( n );
+			stamp.store( done, std::memory_order_release );
+			return;
+		}
+		seen = stamp.load( std::memory_order_acquire );
+	}
+}
+
+// One voxel of the centred-difference gradient (one-sided at the domain edges), from
+// gradient_snapshot. Same formulas and operation order as the former eager loop.
+void Microenvironment::fill_gradient_from_snapshot( unsigned int n )
+{
 	const unsigned int nq = number_of_densities();
 	const unsigned int nv_g = mesh.voxels.size();
-	const bool has_z = ( mesh.z_coordinates.size() > 1 );
-	// read from SoA buffer for cache-friendly substrate-stride-1 access
-	const double* __restrict__ soa_g = soa_p;
-
-	// Same formulas and operation order as before (bit-identical), restructured: one
-	// gradient_vectors[n] lookup per voxel instead of one triple indirection per
-	// (voxel, substrate, axis), no voxel_index() call, and the boundary branches hoisted
-	// out of the inner loop. 63x63x5 on one P-core: 34.8 us -> 21.3 us per call.
 	const unsigned int nxg = mesh.x_coordinates.size();
 	const unsigned int nyg = mesh.y_coordinates.size();
 	const unsigned int nzg = mesh.z_coordinates.size();
+	const bool has_z = nzg > 1;
+	const unsigned int i = n % nxg;
+	const unsigned int j = ( n / nxg ) % nyg;
+	const unsigned int k = n / ( nxg * nyg );
 	const int ij = thomas_i_jump, jj = thomas_j_jump, kj = thomas_k_jump;
-	#pragma omp parallel for collapse(2)
-	for( unsigned int k=0; k < nzg ; k++ )
+
+	int xm = -ij, xp = ij; double xs = 1.0 / ( 2.0 * mesh.dx );
+	if( i == 0 )          { xm = 0;  xs = 1.0 / mesh.dx; }
+	else if( i == nxg-1 ) { xp = 0;  xs = 1.0 / mesh.dx; }
+	int ym = -jj, yp = jj; double ys = 1.0 / ( 2.0 * mesh.dy );
+	if( j == 0 )          { ym = 0;  ys = 1.0 / mesh.dy; }
+	else if( j == nyg-1 ) { yp = 0;  ys = 1.0 / mesh.dy; }
+	int zm = -kj, zp = kj; double zs = 1.0 / ( 2.0 * mesh.dz );
+	if( k == 0 )          { zm = 0;  zs = 1.0 / mesh.dz; }
+	else if( k == nzg-1 ) { zp = 0;  zs = 1.0 / mesh.dz; }
+
+	std::vector<gradient>& gv = gradient_vectors[n];
+	for( unsigned int q=0; q < nq ; q++ )
 	{
-		for( unsigned int j=0; j < nyg ; j++ )
-		{
-			// per-row choice of y/z stencil (offsets in voxels, scale)
-			int ym, yp; double ys;
-			if( j == 0 )            { ym = 0;   yp = jj; ys = inv_dy; }
-			else if( j == nyg-1 )   { ym = -jj; yp = 0;  ys = inv_dy; }
-			else                    { ym = -jj; yp = jj; ys = inv_two_dy; }
-			int zm = 0, zp = 0; double zs = 0.0;
-			if( has_z )
-			{
-				if( k == 0 )            { zm = 0;   zp = kj; zs = inv_dz; }
-				else if( k == nzg-1 )   { zm = -kj; zp = 0;  zs = inv_dz; }
-				else                    { zm = -kj; zp = kj; zs = inv_two_dz; }
-			}
-			const unsigned int n_row = ( k*nyg + j ) * nxg; // == voxel_index(0,j,k)
-			for( unsigned int i=0; i < nxg ; i++ )
-			{
-				const unsigned int n = n_row + i;
-				int xm, xp; double xs;
-				if( i == 0 )            { xm = 0;   xp = ij; xs = inv_dx; }
-				else if( i == nxg-1 )   { xm = -ij; xp = 0;  xs = inv_dx; }
-				else                    { xm = -ij; xp = ij; xs = inv_two_dx; }
-
-				std::vector<gradient>& gv = gradient_vectors[n];
-				for( unsigned int q=0; q < nq ; q++ )
-				{
-					const double* __restrict__ f = soa_g + (size_t)q*nv_g + n;
-					double* __restrict__ g = gv[q].data();
-					g[0] = ( f[xp] - f[xm] ) * xs;
-					g[1] = ( f[yp] - f[ym] ) * ys;
-					if( has_z ) { g[2] = ( f[zp] - f[zm] ) * zs; }
-				}
-				gradient_vector_computed[n] = true;
-			}
-		}
+		const double* f = gradient_snapshot.data() + (size_t)q*nv_g + n;
+		double* g = gv[q].data();
+		g[0] = ( f[xp] - f[xm] ) * xs;
+		g[1] = ( f[yp] - f[ym] ) * ys;
+		if( has_z ) { g[2] = ( f[zp] - f[zm] ) * zs; }
 	}
-
-	return;
 }
 
 void Microenvironment::compute_gradient_vector( int n )
@@ -1285,6 +1283,7 @@ void Microenvironment::reset_all_gradient_vectors( void )
 		}
 	}
 	gradient_vector_computed.assign( mesh.voxels.size() , false ); 	
+	gradient_lazy_active = false;
 }
 
 

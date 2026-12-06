@@ -49,6 +49,8 @@
 #ifndef __BioFVM_microenvironment_h__
 #define __BioFVM_microenvironment_h__
 
+#include <atomic>
+#include <memory>
 #include <sstream>
 #include "BioFVM_mesh.h"
 #include "BioFVM_agent_container.h"
@@ -117,6 +119,17 @@ class Microenvironment
 	
 	std::vector< std::vector<gradient> > gradient_vectors; 
 	std::vector<bool> gradient_vector_computed; 
+
+	// Lazy gradients: compute_all_gradient_vectors() copies the field into
+	// gradient_snapshot and starts a new epoch; a voxel is filled from the snapshot on
+	// its first read in that epoch. Stamp 2*epoch = filled, 2*epoch-1 = being filled.
+	std::vector<double> gradient_snapshot;
+	std::unique_ptr< std::atomic<unsigned int>[] > gradient_stamp;
+	unsigned int gradient_stamp_size = 0;
+	unsigned int gradient_epoch = 0;
+	bool gradient_lazy_active = false;
+	void ensure_gradient_filled( unsigned int n );
+	void fill_gradient_from_snapshot( unsigned int n );
 
 	
 	/*! helpful for solvers -- resize these whenever adding/removing substrates */ 

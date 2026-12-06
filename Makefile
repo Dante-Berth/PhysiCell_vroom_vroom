@@ -146,6 +146,12 @@ test-cuda-integration: $(INTEG_BIOFVM_OBJS)
 		$(INTEG_BIOFVM_OBJS) -o BioFVM/tests/test_diffusion_cuda_integration
 	./BioFVM/tests/test_diffusion_cuda_integration
 
+# Lazy gradients: values equal the field at compute_all_gradient_vectors(), under 8 threads.
+test-gradients: $(INTEG_BIOFVM_OBJS)
+	$(COMPILE_COMMAND) -I. BioFVM/tests/test_gradients.cpp \
+		$(INTEG_BIOFVM_OBJS) -o BioFVM/tests/test_gradients
+	./BioFVM/tests/test_gradients
+
 # Spectral (exact DCT) diffusion step vs BioFVM LOD_2D through the real engine path.
 test-spectral: $(INTEG_BIOFVM_OBJS)
 	$(COMPILE_COMMAND) -I. BioFVM/tests/test_spectral_vs_lod.cpp \
