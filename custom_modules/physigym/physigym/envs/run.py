@@ -150,7 +150,7 @@ def actor_process(
         except queue.Empty:
             pass
 
-        if local_step <= d_arg["rl"]["learning_starts"]:
+        if local_step <= d_arg["rl"].get("random_steps", d_arg["rl"]["learning_starts"]):
             actions = np.array(
                 [envs.action_space.sample() for _ in range(num_envs)],
                 dtype=np.float32,
@@ -412,7 +412,7 @@ def actor_process_async(
 
     num_envs = envs.num_envs
     action_repeat = int(d_arg["rl"].get("action_repeat", 1))
-    learning_starts = d_arg["rl"]["learning_starts"]
+    random_steps = d_arg["rl"].get("random_steps", d_arg["rl"]["learning_starts"])
 
     # ── Per-env state machines ─────────────────────────────────────────
     # Each env independently: holds one action for `action_repeat` sub-steps,
@@ -442,7 +442,7 @@ def actor_process_async(
         Returns (action, log pi(action | obs)). The log-probability is the one the sampler computed
         (tanh-corrected, summed over the action dimensions, as in the critic target); it is NaN while
         the actions are still uniform random. Kept for the exact soft-return calibration."""
-        if local_step[0] <= learning_starts:
+        if local_step[0] <= random_steps:
             return np.asarray(envs.action_space.sample(), dtype=np.float32), float("nan")
         with torch.no_grad():
             if is_graph:
@@ -480,6 +480,17 @@ def actor_process_async(
         block_reward[i] = 0.0
         block_rep[i] = 0
         envs.step_send(i, block_action[i])
+
+    # Continued run (--resume_warmup): no decision before the checkpoint's policy has arrived. Without this wait,
+    # the first blocks would be played by the freshly initialised network.
+    if d_arg["rl"].get("resume_warmup", 0) > 0:
+        while not stop_event.is_set():
+            try:
+                actor_local.load_state_dict(actor_queue.get(timeout=1.0))
+                print("[resume_warmup] actor: checkpoint policy loaded before the first decision", flush=True)
+                break
+            except queue.Empty:
+                continue
 
     # Prime the pump: every live env gets its first block dispatched.
     for i in range(num_envs):
@@ -1280,6 +1291,7 @@ def run_async_sac(d_arg):
         pbar = tqdm(total=total_timesteps, dynamic_ncols=True)
         _prev_drained = 0
         _grad_budget = 0.0
+        _warmup_open = d_arg["rl"].get("resume_warmup", 0) > 0
         _episode_count = {}
         # Track the last grad_step at which we checkpointed so the periodic
         # save triggers on *crossing* a multiple of ckpt_frequency rather than
@@ -1495,6 +1507,15 @@ def run_async_sac(d_arg):
             # Accumulate budget so the outer loop spinning faster than
             # the drain thread never loses fractional credits.
             grad_utd = d_arg["rl"].get("grad_utd", 2.0)
+            if _warmup_open:
+                # continued run: the warm-up decisions only fill the buffer, they earn no gradient step
+                _warmup_open = False
+                _prev_drained = drained
+                print(
+                    f"[resume_warmup] learner: {rb.size} transitions of the checkpoint policy in the buffer, "
+                    f"learning starts at drained={drained}, grad_steps={grad_steps}",
+                    flush=True,
+                )
             _grad_budget += (drained - _prev_drained) * grad_utd
             _prev_drained = drained
             if _grad_budget < 1.0:
@@ -1817,6 +1838,14 @@ if __name__ == "__main__":
         default=None,
         help="Path to a .pt checkpoint produced by save_checkpoint() to resume from.",
     )
+    parser.add_argument(
+        "--resume_warmup",
+        type=int,
+        default=0,
+        help="Continue the training of --resume: the checkpoint has no replay buffer, so its policy (no random "
+        "action) first plays this many decisions without any gradient step, then learning restarts. The warm-up "
+        "counts in --total_timesteps and replaces --learning_starts. 0 = off (unchanged behaviour).",
+    )
     parser.add_argument("--name", default="TME_V2")
     parser.add_argument("--wandb", default="true")
     parser.add_argument("--entity", default="corporate-manu-sureli")
@@ -2025,12 +2054,17 @@ if __name__ == "__main__":
         "action_mode": args.action_mode,
     }
 
+    if args.resume_warmup > 0 and not (args.resume and b_async_actor):
+        parser.error("--resume_warmup needs --resume and the asynchronous actor")
     d_arg_rl = {
         "total_timesteps": args.total_timesteps,
         "buffer_size": args.buffer_size,
         "rb_on_gpu": str(args.rb_on_gpu).lower().startswith("t"),
         "batch_size": args.batch_size_multiplier * args.num_envs,
-        "learning_starts": args.learning_starts,
+        "learning_starts": args.resume_warmup if args.resume_warmup > 0 else args.learning_starts,
+        # decisions played with random actions; none when a run continues a checkpoint
+        "random_steps": -1 if args.resume_warmup > 0 else args.learning_starts,
+        "resume_warmup": args.resume_warmup,
         "num_loops": args.num_loops,
         "policy_frequency": args.policy_frequency,
         "target_network_frequency": args.target_network_frequency,
