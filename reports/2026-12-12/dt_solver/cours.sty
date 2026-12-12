@@ -1,0 +1,104 @@
+% cours.sty -- style of the course-like reports (master copy: .claude/skills/rapport-cours/cours.sty).
+% Copy this file next to the .tex that uses it. Options: french (default) or english.
+%
+%   \usepackage[french]{cours}
+%
+% Boxes (all coloured frames; the shape also differs, so the type reads without colour):
+%   \begin{defi}[label=def:x]{Title} ... \end{defi}     green, thin rounded frame, numbered
+%   \begin{prop}[label=prop:x]{Title} ... \end{prop}     red, thick rounded frame, numbered (same counter)
+%   \begin{demo}[prop:x]{title} \hyp{...} ... \end{demo} violet, square corners, refers to the box it proves
+%   \begin{mesure}{what, n, source, date} ... \end{mesure} grey, square corners
+%   \lire{...}   blue solid bar on the left ("Comment lire." / "How to read it.")
+%   \piege{...}  orange dashed bar on the left ("Piège." / "Trap.")
+%   \cadre{formula}  framed formula (inside defi)
+%   \begin{resume} \begin{modeemploi} \begin{retenir}{title}  front-matter and key-points boxes
+%   \legendecouleurs  one-paragraph colour legend for the mode-d'emploi box
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{cours}[2026/11/23 course-like report boxes]
+\newif\ifcours@fr \cours@frtrue
+\DeclareOption{french}{\cours@frtrue}
+\DeclareOption{english}{\cours@frfalse}
+\ProcessOptions\relax
+
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[T1]{fontenc}
+\RequirePackage{lmodern}
+\RequirePackage[margin=2.2cm]{geometry}
+\RequirePackage{amsmath,amssymb}
+\RequirePackage{booktabs}
+\RequirePackage{graphicx,float}
+\RequirePackage[font=small,labelfont=bf]{caption}
+\RequirePackage[dvipsnames]{xcolor}
+\RequirePackage[round,authoryear]{natbib}
+\RequirePackage[hidelinks]{hyperref}
+\RequirePackage{enumitem}
+\RequirePackage[most]{tcolorbox}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\providecommand{\code}[1]{\texttt{#1}}
+
+% --- words of each language ----------------------------------------------------------------------------------
+\ifcours@fr
+  \frenchspacing
+  \def\cours@def{Définition}\def\cours@prop{Propriété}\def\cours@demo{Démonstration}
+  \def\cours@mes{Mesuré}\def\cours@lire{Comment lire.}\def\cours@piege{Piège.}\def\cours@hyp{Hypothèses.}
+  \def\cours@ana{Analyse des résultats}\def\cours@resume{Résumé}\def\cours@mode{Mode d'emploi}
+  \def\cours@legend{\textbf{Code couleur.}
+    \textcolor{defc}{\textbf{vert}} : définition, avec sa formule encadrée ;
+    \textcolor{propc}{\textbf{rouge}} (cadre épais) : propriété à retenir ;
+    \textcolor{democ}{\textbf{violet}} (coins droits) : démonstration, pour voir d'où vient la propriété ;
+    \textcolor{lirec}{\textbf{bleu}} : comment lire ;
+    \textcolor{piegec}{\textbf{orange}} (trait pointillé) : piège ;
+    \textcolor{mesc}{\textbf{gris}} : valeur mesurée ;
+    \textcolor{anac}{\textbf{violet vif}} (fond teinté, sous une figure) : analyse des résultats, ce que la figure montre et ce qu'on en conclut.}
+  \AtBeginDocument{\renewcommand{\refname}{Références}\renewcommand{\contentsname}{Table des matières}%
+    \renewcommand{\figurename}{Figure}\renewcommand{\tablename}{Tableau}}
+\else
+  \def\cours@def{Definition}\def\cours@prop{Property}\def\cours@demo{Proof}
+  \def\cours@mes{Measured}\def\cours@lire{How to read it.}\def\cours@piege{Trap.}\def\cours@hyp{Assumptions.}
+  \def\cours@ana{Analysis of the results}\def\cours@resume{Abstract}\def\cours@mode{How to use this document}
+  \def\cours@legend{\textbf{Colour code.}
+    \textcolor{defc}{\textbf{green}}: definition, with its framed formula;
+    \textcolor{propc}{\textbf{red}} (thick frame): property to remember;
+    \textcolor{democ}{\textbf{violet}} (square corners): proof, to see where the property comes from;
+    \textcolor{lirec}{\textbf{blue}}: how to read it;
+    \textcolor{piegec}{\textbf{orange}} (dashed bar): trap;
+    \textcolor{mesc}{\textbf{grey}}: measured value;
+    \textcolor{anac}{\textbf{bright violet}} (tinted, under a figure): analysis of the results, what the figure shows and what follows from it.}
+\fi
+
+% --- colours (one per box type) -------------------------------------------------------------------------------
+\definecolor{defc}{RGB}{30,120,60}     % definitions: green
+\definecolor{propc}{RGB}{180,30,40}    % properties: red
+\definecolor{democ}{RGB}{110,50,150}   % proofs: violet
+\definecolor{lirec}{RGB}{30,80,160}    % how to read: blue
+\definecolor{piegec}{RGB}{200,110,0}   % traps: orange
+\definecolor{mesc}{RGB}{90,90,90}      % measured values: grey
+\definecolor{anac}{RGB}{150,40,190}    % analysis of the results (under a figure): bright violet
+
+% --- boxes ----------------------------------------------------------------------------------------------------
+\tcbset{base/.style={enhanced,breakable,fonttitle=\bfseries\small,boxrule=0.6pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,before skip=8pt,after skip=8pt,lines before break=4}}
+\newtcolorbox[auto counter,number within=section]{defi}[2][]{base,colback=defc!5,colframe=defc,
+  title={\cours@def~\thetcbcounter\ --- #2},#1}
+\newtcolorbox[use counter from=defi]{prop}[2][]{base,boxrule=1.4pt,colback=propc!4,colframe=propc,
+  title={\cours@prop~\thetcbcounter\ --- #2},#1}
+\newtcolorbox{demo}[2][]{base,sharp corners,colback=democ!4,colframe=democ,
+  title={\cours@demo\if\relax\detokenize{#1}\relax\else~(\ref{#1})\fi\ --- #2}}
+\newtcolorbox{mesure}[1]{base,sharp corners,boxrule=0.4pt,colback=mesc!6,colframe=mesc,title={\cours@mes\ --- #1}}
+\newtcolorbox{lirebox}{enhanced,breakable,blanker,borderline west={2pt}{0pt}{lirec},left=8pt,before skip=4pt,after skip=6pt}
+\newtcolorbox{piegebox}{enhanced,breakable,blanker,borderline west={2pt}{0pt}{piegec,dashed},left=8pt,before skip=4pt,after skip=6pt}
+\newcommand{\lire}[1]{\begin{lirebox}\textbf{\color{lirec}\cours@lire} #1\end{lirebox}}
+\newcommand{\piege}[1]{\begin{piegebox}\textbf{\color{piegec}\cours@piege} #1\end{piegebox}}
+\newcommand{\hyp}[1]{\textit{\cours@hyp} #1\par\smallskip}
+\newcommand{\cadre}[1]{\fcolorbox{defc}{white}{$\displaystyle #1$}}
+\newcommand{\legendecouleurs}{\cours@legend}
+\newtcolorbox{resume}{base,colback=white,colframe=black!60,title={\cours@resume}}
+\newtcolorbox{modeemploi}{base,colback=white,colframe=black!35,title={\cours@mode}}
+\newtcolorbox{analyse}{base,boxrule=0.9pt,colback=anac!7,colframe=anac,title={\cours@ana}}
+\newtcolorbox{retenir}[1]{base,boxrule=1.4pt,colback=propc!3,colframe=propc,title={#1}}
+% English aliases, so an English source reads naturally
+\newcommand{\howto}{\lire}
+\newcommand{\trap}{\piege}
+\endinput

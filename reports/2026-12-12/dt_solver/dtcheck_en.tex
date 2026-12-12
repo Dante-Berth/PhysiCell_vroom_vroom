@@ -1,0 +1,72 @@
+% Section G of dt_solver_en.tex; numbers in dtcheck_macros.tex (exploration/dt_check/make_figures.py)
+\section{G. How to decide \texorpdfstring{$\Delta t$}{dt} for any PhysiCell project?}
+\label{sec:G}
+
+Section~\ref{sec:F} accepts $\Delta t=0.1$ for our model because a seed study finds no difference in the episodes. An examiner will ask two questions: why this value, and would it hold for another model? This section gives a method in four steps, from the cheapest to the most expensive. A script, \code{exploration/dt\_check/dt\_check.py}, runs the first three. We apply it to our model and to the $\dcN$ PhysiCell sample projects of Section~\ref{sec:F}.
+
+\begin{defi}[label=def:algo]{The four steps to choose $\Delta t$}
+\textbf{Idea.} Reject a scheme and a $\Delta t$ as early and as cheaply as possible. Accept them without a seed study only if they are at least as accurate as the setting that the project already uses.
+
+\textbf{Objects.}
+\begin{itemize}[leftmargin=*]
+  \item A candidate: a scheme (\code{default}: LOD and implicit cell step; \code{exp\_strang}: LOD and the symmetric exact cell step; \code{cn\_adi}: CN-ADI and \code{exp\_strang}) and a $\Delta t$ in $\{0.01,0.02,0.025,0.05,0.1\}$.
+  \item $\Delta t_0$: the project's own $\Delta t$ (\code{dt\_diffusion}, $0.01$ in every project here), with the default scheme.
+  \item $e$: the field error of Definition~\ref{def:err}, after $T=\dcT$~min with static cells, against a reference $\rho^{\mathrm{ref}}=2\rho_h-\rho_{2h}$ (Richardson extrapolation of LOD with \code{exp\_strang}, $h=\dcRefDt$~min). $e_0$: the error of $\Delta t_0$ with the default scheme.
+  \item $\varepsilon=0.01\,\%$: a floor, for fields that do not depend on $\Delta t$.
+  \item The cells of the test: either the worst case (largest rates allowed by the XML file and the rules) or a snapshot of a real run (positions, volumes, rates and field of a saved output).
+\end{itemize}
+\textbf{Steps.}
+\begin{enumerate}[leftmargin=*,label=\arabic*.]
+  \item \textbf{Admissibility} (XML file, no run): $\Delta t\le\Delta t_{\mathrm{mech}}$; $\Delta t$ divides $\Delta t_{\mathrm{mech}}$, $\Delta t_{\mathrm{phen}}$, the save intervals and $\Delta t_{\mathrm{gym}}$. For CN-ADI: a 2D domain and $r_s=D_s\Delta t/\Delta x^2\le1$ for every substrate (positivity, Proposition~\ref{prop:safe}).
+  \item \textbf{Indicators} (XML file and rules, no run): $r_s$, $\lambda_s\Delta t$ and $k\Delta t$ for each cell type (Definition~\ref{def:scales}). They do not decide anything. They show where the error will come from.
+  \item \textbf{Strict field test} (a few seconds to a few minutes): the candidate passes if
+  \[
+  \cadre{e(\text{scheme},\Delta t)\le\max\bigl(e_0,\ \varepsilon\bigr)\quad\text{and}\quad\min\rho\ge0}
+  \]
+  \item \textbf{Output equivalence} (hours): only for a candidate that fails step 3 and is worth the cost. Run a paired-seed equivalence test on the observables of interest, with a margin fixed before the runs (Section~\ref{sec:E}). A candidate accepted at this step is valid only for this model and these observables.
+\end{enumerate}
+\textbf{Example.} Our model: step 3 accepts \code{exp\_strang} up to $\Delta t=\dcBestEs$ and CN-ADI up to $\Delta t=\dcBestCn$. $\Delta t=0.1$ with \code{exp\_strang} fails step 3 ($e=\dcEse\,\%$ against $\dcThr\,\%$), and only step 4 accepts it (Section~\ref{sec:F}).
+\end{defi}
+
+\begin{prop}[label=prop:algo]{What a pass of steps 1--3 guarantees, and what it does not}
+For a candidate that passes steps 1--3: (i) the field stays non-negative and bounded at every step (LOD), or as long as $r\le1$ (CN-ADI). (ii) On the state tested, its field is at least as close to the exact field as the field the project computes today, up to twice the error of the reference. (iii) It does not guarantee that the episodes are unchanged: today's field also has an error $e_0>0$, and the rules can amplify a small change. Consequence: a pass needs no seed study, because its claim is ``no less accurate than the setting already accepted'', and this holds for any model. A fail calls for step 4, whose claim is limited to one model.
+\end{prop}
+\begin{demo}[prop:algo]{a comparison with the setting already accepted}
+\textbf{Idea of the proof.} Compare both errors with the same reference, and bound the error of the reference.
+
+\hyp{static cells (rates and positions fixed during $T$); the state tested represents the states of a run; the reference is in the range where Richardson extrapolation removes the first-order term.}
+(1) (i) is Proposition~\ref{prop:safe}: step 1 imposes $r\le1$ on CN-ADI; LOD needs nothing.
+(2) Write $\rho^\ast$ for the exact field and $\eta=\max|\rho^{\mathrm{ref}}-\rho^\ast|/\max|\rho^{\mathrm{ref}}|$. By the triangle inequality, the true error of the candidate is at most $e+\eta$, and the true error of today's setting is at least $e_0-\eta$. So $e\le e_0$ gives a true error at most $e_0^{\mathrm{true}}+2\eta$: (ii).
+(3) $\eta$ is smaller than the error of the run at $h$ alone, which the tool reports: $\dcRefErr\,\%$ for our model against a threshold of $\dcThr\,\%$; at most $\dcRefRatioMax$ times the threshold over the sample projects. A reference five times finer ($h=0.0002$) gives the same $e_0$ on the three projects with the largest errors: $\dcFineWorm$, $\dcFineInter$ and $\dcFineCbr\,\%$, against $\dcCoarseWorm$, $\dcCoarseInter$ and $\dcCoarseCbr\,\%$.
+(4) The decision does not depend on $T$: on our model, $T=5$, $15$ and $60$~min give the same largest $\Delta t$ for the three schemes ($e_0=\dcThrTfive$, $\dcThr$, $\dcThrTsixty\,\%$). This is Proposition~\ref{prop:steady}: the splitting error is a shift near the cells; it does not grow with time.
+(5) (iii): the field error is not an observable of the episodes; Section~\ref{sec:F} shows a candidate with $e$ more than five times $e_0$ and equivalent episodes, so the converse does not hold either.
+
+\textbf{Where it stops holding.} Moving cells and rates that change during $T$; a state far from the one tested (use several snapshots); rates set by C++ code are seen in snapshot mode only; $e$ is a maximum over the whole field, so it is dominated by the voxels of secreting cells. \hfill$\square$
+\end{demo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_dtcheck}
+\caption{Steps 1--3 of Definition~\ref{def:algo}. (a)~Our model, worst-case cells ($\dcNcellsProp$ cells, rule maxima): field error $e$ after $\dcT$~min against $\Delta t$; filled: passes step 3; dashed: threshold $e_0$. (b)~The $\dcN$ sample projects, cells and field of a snapshot of a real run: largest $\Delta t$ that passes steps 1--3 for each scheme (cross: none, not even $0.01$); right: measured speed-up of the whole project at its largest accepted $\Delta t$ (one thread; ``--'': no larger $\Delta t$ accepted).}
+\label{fig:dtcheck}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Our model: \code{exp\_strang} passes up to $\Delta t=\dcBestEs$, CN-ADI up to $\dcBestCn$} (panel a). The test program of Section~\ref{sec:B} gave the same values ($\dtEqLODES$ and $\dtEqCN$) by another code path: the script loads the real XML file with PhysiCell's own parser.
+  \item \textbf{$\dcNTriv$ projects have a field that does not depend on $\Delta t$} (\dcListTriv). At the snapshot, no cell exchanges substrate with the field, so every $\Delta t$ passes. The rest of the run then sets their speed-up: $\dcGainTempl\times$ for \code{template}, but only $\dcGainMech\times$ for \code{mechano}, where mechanics takes most of the time.
+  \item \textbf{$\dcNNone$ projects accept no larger $\Delta t$} (\dcListNone). Each of them has a substrate with $D=10^5$~µm$^2$/min on $\Delta x=20$~µm, so $r=2.5$ already at $\Delta t=0.01$. The error comes from the diffusion step, not from the cell step: in \code{cancer\_biorobots}, \code{exp\_strang} gives $\dcCbrEsA\,\%$ against $\dcCbrDefA\,\%$. Step 1 excludes CN-ADI.
+  \item \textbf{CN-ADI gives the gain in $\dcNCn$ projects} (\dcListCn), with $\Delta t$ from $0.025$ to $0.1$. Measured speed-up of the whole project: $\dcGainEpi\times$ (\code{episode}), $\dcGainPpf\times$ (\code{pred\_prey\_farmer}), $\dcGainBio\times$ (\code{biorobots}). For \code{physimess} it is only $\dcGainPmess\times$; there, diffusion is probably a small part of the time (not measured).
+  \item \textbf{PhysiCell's own default error is not small}: $e_0$ goes from $\dcEprojMin$ to $\dcEprojMax\,\%$ (median $\dcEprojMed\,\%$, largest for $\dcEprojMaxName$). Above $100\,\%$, the secretion of one step is still in the voxel of the cell when the field is read. This is the shift $\Delta t\,A\,\mathbf a$ of Proposition~\ref{prop:steady}, made large by a large $\Delta t\,D/\Delta x^2$.
+\end{itemize}
+\textbf{Conclusion:} with the strict rule, $\dcNGain$ of the $\dcN$ sample projects accept a larger $\Delta t$ with no seed study; the geometric mean of the measured speed-ups is $\dcGainGeoRun\times$ over the $\dcNRun$ projects that gain, and $\dcGainGeoAll\times$ over all $\dcN$.
+\end{analyse}
+
+\piege{``Step 3 rejects $\Delta t=0.1$ for our model, so Section~\ref{sec:F} is wrong.'' Step 3 is a sufficient condition, not a necessary one. Section~\ref{sec:F} shows equivalent episodes with a field error of $\dcEse\,\%$, more than five times today's. The two results do not contradict each other, because they make different claims. Check: in the thesis, present $\Delta t=0.1$ as ``equivalent on these metrics for this model'' (step 4), and CN-ADI at $\Delta t=0.05$ as ``no less accurate than PhysiCell's default'' (step 3).}
+
+\piege{``The speed-up in the test program is the speed-up of the project.'' The test program times only diffusion and the cell sources. For our model, \code{exp\_strang} at $\Delta t=0.1$ is $\dcHarnessSpeedEsTen\times$ faster in the test program, but only $\updSpESt\times$ per gym step (Section~\ref{sec:F}). Check: quote the time of the whole project, as in panel (b).}
+
+\lire{\textbf{What to write for an examiner.} ``We use $\Delta t$ and the scheme $X$ because (1) the scheme is positive and stable at this $\Delta t$ (Proposition~\ref{prop:safe}), and (2) on static cells, its field error is at most that of PhysiCell's default setting, against a converged reference (Definition~\ref{def:algo}, step 3).'' When (2) fails: ``\ldots\ and the observables are equivalent within $\delta$ standard deviations on $n$ paired seeds (step 4); this claim is limited to this model.''}
+
+\begin{mesure}{steps 1--3 and speed, \code{exploration/dt\_check/}, 12 Dec.\ 2026}
+Measured: \code{dt\_check\_harness} built from the current sources (\code{build.sh}); one run per point (deterministic), one thread per run on the E-cores. Our model: $\dcNcellsProp$ cells (64 tumour, 8 T cells, 32 macrophages) at random positions, rule maxima. Sample projects: snapshot at the simulated time of the benchmark of Section~\ref{sec:F} (up to $\dcNcellsMax$ cells); longest check $\dcWallMax$~s (\dcWallMaxName, 3D). Speed: the binaries of Section~\ref{sec:F}, the same workload, one thread on one P-core, project setting and accepted setting alternated, $5$ repeats, ratio of medians. Other programs were active (a file indexer and the editor), so ratios below about $1.1$ are not significant.
+\end{mesure}

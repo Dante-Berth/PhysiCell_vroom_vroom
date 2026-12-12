@@ -1,0 +1,440 @@
+{
+ "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/cancer_biorobots",
+ "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/cancer_biorobots/config/PhysiCell_settings.xml",
+ "cells": "exploration/output/dt_check/samples/cancer_biorobots/snapshot_run/final.xml",
+ "n_cells": 605,
+ "T": 15.0,
+ "two_d": true,
+ "dt_project": 0.01,
+ "times": {
+  "dt_diffusion": 0.01,
+  "dt_mechanics": 0.1,
+  "dt_phenotype": 6.0
+ },
+ "intervals": {
+  "full_data interval": 60.0,
+  "SVG interval": 60.0
+ },
+ "rules_file": null,
+ "n_rules": 0,
+ "substrates": [
+  {
+   "name": "oxygen",
+   "D": 100000.0,
+   "decay": 0.1,
+   "dirichlet": true
+  },
+  {
+   "name": "chemoattractant",
+   "D": 1000.0,
+   "decay": 0.1,
+   "dirichlet": false
+  },
+  {
+   "name": "therapeutic",
+   "D": 1000.0,
+   "decay": 0.15625,
+   "dirichlet": false
+  }
+ ],
+ "types": [
+  {
+   "name": "cancer cell",
+   "volume": 2494.0,
+   "secretion": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uptake": [
+    10.0,
+    0.0,
+    0.0
+   ],
+   "export": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "cargo cell",
+   "volume": 2494.0,
+   "secretion": [
+    0.0,
+    10.0,
+    0.0
+   ],
+   "uptake": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "export": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "worker cell",
+   "volume": 2494.0,
+   "secretion": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uptake": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "export": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "indicators": {
+  "0.01": {
+   "substrates": [
+    {
+     "name": "oxygen",
+     "r": 2.5,
+     "lambda_dt": 0.001
+    },
+    {
+     "name": "chemoattractant",
+     "r": 0.025,
+     "lambda_dt": 0.001
+    },
+    {
+     "name": "therapeutic",
+     "r": 0.025,
+     "lambda_dt": 0.0015625
+    }
+   ],
+   "cells": [
+    {
+     "name": "cancer cell",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.031175
+    },
+    {
+     "name": "cargo cell",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.031175
+    },
+    {
+     "name": "worker cell",
+     "nu": 0.31175,
+     "k": 0.31175,
+     "k_dt": 0.0031175000000000005
+    }
+   ]
+  },
+  "0.02": {
+   "substrates": [
+    {
+     "name": "oxygen",
+     "r": 5.0,
+     "lambda_dt": 0.002
+    },
+    {
+     "name": "chemoattractant",
+     "r": 0.05,
+     "lambda_dt": 0.002
+    },
+    {
+     "name": "therapeutic",
+     "r": 0.05,
+     "lambda_dt": 0.003125
+    }
+   ],
+   "cells": [
+    {
+     "name": "cancer cell",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.06235
+    },
+    {
+     "name": "cargo cell",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.06235
+    },
+    {
+     "name": "worker cell",
+     "nu": 0.31175,
+     "k": 0.31175,
+     "k_dt": 0.006235000000000001
+    }
+   ]
+  },
+  "0.025": {
+   "substrates": [
+    {
+     "name": "oxygen",
+     "r": 6.25,
+     "lambda_dt": 0.0025000000000000005
+    },
+    {
+     "name": "chemoattractant",
+     "r": 0.0625,
+     "lambda_dt": 0.0025000000000000005
+    },
+    {
+     "name": "therapeutic",
+     "r": 0.0625,
+     "lambda_dt": 0.00390625
+    }
+   ],
+   "cells": [
+    {
+     "name": "cancer cell",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.0779375
+    },
+    {
+     "name": "cargo cell",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.0779375
+    },
+    {
+     "name": "worker cell",
+     "nu": 0.31175,
+     "k": 0.31175,
+     "k_dt": 0.007793750000000001
+    }
+   ]
+  },
+  "0.05": {
+   "substrates": [
+    {
+     "name": "oxygen",
+     "r": 12.5,
+     "lambda_dt": 0.005000000000000001
+    },
+    {
+     "name": "chemoattractant",
+     "r": 0.125,
+     "lambda_dt": 0.005000000000000001
+    },
+    {
+     "name": "therapeutic",
+     "r": 0.125,
+     "lambda_dt": 0.0078125
+    }
+   ],
+   "cells": [
+    {
+     "name": "cancer cell",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.155875
+    },
+    {
+     "name": "cargo cell",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.155875
+    },
+    {
+     "name": "worker cell",
+     "nu": 0.31175,
+     "k": 0.31175,
+     "k_dt": 0.015587500000000002
+    }
+   ]
+  },
+  "0.1": {
+   "substrates": [
+    {
+     "name": "oxygen",
+     "r": 25.0,
+     "lambda_dt": 0.010000000000000002
+    },
+    {
+     "name": "chemoattractant",
+     "r": 0.25,
+     "lambda_dt": 0.010000000000000002
+    },
+    {
+     "name": "therapeutic",
+     "r": 0.25,
+     "lambda_dt": 0.015625
+    }
+   ],
+   "cells": [
+    {
+     "name": "cancer cell",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.31175
+    },
+    {
+     "name": "cargo cell",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.31175
+    },
+    {
+     "name": "worker cell",
+     "nu": 0.31175,
+     "k": 0.31175,
+     "k_dt": 0.031175000000000005
+    }
+   ]
+  }
+ },
+ "reference": {
+  "ref_dt": 0.0002,
+  "richardson": true,
+  "error_of_h_run": 0.0009906692698881756
+ },
+ "threshold": 0.04544663161278164,
+ "e_project": 0.04544663161278164,
+ "rows": [
+  {
+   "scheme": "default",
+   "dt": 0.01,
+   "step1": [],
+   "e": 0.04544663161278164,
+   "e_by_substrate": {
+    "oxygen": 0.04544663161278164
+   },
+   "min_rel": 0.0,
+   "seconds": 0.187264484,
+   "speed": 1.0,
+   "step3": true
+  },
+  {
+   "scheme": "default",
+   "dt": 0.02,
+   "step1": [],
+   "e": 0.08407926758307352,
+   "e_by_substrate": {
+    "oxygen": 0.08407926758307352
+   },
+   "min_rel": 0.0,
+   "seconds": 0.104750524,
+   "speed": 1.7877188280222829,
+   "step3": false
+  },
+  {
+   "scheme": "default",
+   "dt": 0.025,
+   "step1": [],
+   "e": 0.10144419888993714,
+   "e_by_substrate": {
+    "oxygen": 0.10144419888993714
+   },
+   "min_rel": 0.0,
+   "seconds": 0.077119005,
+   "speed": 2.4282533728229505,
+   "step3": false
+  },
+  {
+   "scheme": "default",
+   "dt": 0.05,
+   "step1": [],
+   "e": 0.17436477872905007,
+   "e_by_substrate": {
+    "oxygen": 0.17436477872905007
+   },
+   "min_rel": 0.0,
+   "seconds": 0.037379846,
+   "speed": 5.009771415323648,
+   "step3": false
+  },
+  {
+   "scheme": "default",
+   "dt": 0.1,
+   "step1": [],
+   "e": 0.27794600623768306,
+   "e_by_substrate": {
+    "oxygen": 0.27794600623768306
+   },
+   "min_rel": 0.0,
+   "seconds": 0.01985606,
+   "speed": 9.43109982544372,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.01,
+   "step1": [],
+   "e": 0.04564267170009429,
+   "e_by_substrate": {
+    "oxygen": 0.04564267170009429
+   },
+   "min_rel": 0.0,
+   "seconds": 0.191080672,
+   "speed": 0.9800283934525832,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.02,
+   "step1": [],
+   "e": 0.08466041930306197,
+   "e_by_substrate": {
+    "oxygen": 0.08466041930306197
+   },
+   "min_rel": 0.0,
+   "seconds": 0.105246759,
+   "speed": 1.779289792667155,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.025,
+   "step1": [],
+   "e": 0.10226455382314893,
+   "e_by_substrate": {
+    "oxygen": 0.10226455382314893
+   },
+   "min_rel": 0.0,
+   "seconds": 0.087114897,
+   "speed": 2.1496264180855316,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.05,
+   "step1": [],
+   "e": 0.17662231183341276,
+   "e_by_substrate": {
+    "oxygen": 0.17662231183341276
+   },
+   "min_rel": 0.0,
+   "seconds": 0.043863079,
+   "speed": 4.269296371100625,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.1,
+   "step1": [],
+   "e": 0.2832347020171046,
+   "e_by_substrate": {
+    "oxygen": 0.2832347020171046
+   },
+   "min_rel": 0.0,
+   "seconds": 0.021866416,
+   "speed": 8.564022746114407,
+   "step3": false
+  }
+ ],
+ "largest_dt": {
+  "default": 0.01,
+  "exp_strang": null
+ },
+ "wall_s": 7.172183275222778
+}

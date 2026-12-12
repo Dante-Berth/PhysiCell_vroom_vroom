@@ -1,0 +1,630 @@
+{
+ "project": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom",
+ "config": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/config/PhysiCell_settings.xml",
+ "cells": "--counts",
+ "n_cells": 104,
+ "T": 15.0,
+ "two_d": true,
+ "dt_project": 0.01,
+ "times": {
+  "dt_diffusion": 0.01,
+  "dt_mechanics": 0.1,
+  "dt_phenotype": 6.0
+ },
+ "intervals": {
+  "dt_gym": 15.0
+ },
+ "rules_file": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/config/cell_rules.csv",
+ "n_rules": 6,
+ "substrates": [
+  {
+   "name": "anti_tumoral_factor",
+   "D": 3.0,
+   "decay": 0.001,
+   "dirichlet": false
+  },
+  {
+   "name": "pro_tumoral_factor",
+   "D": 3.0,
+   "decay": 0.001,
+   "dirichlet": false
+  },
+  {
+   "name": "drug_1",
+   "D": 0.0,
+   "decay": 0.05,
+   "dirichlet": false
+  },
+  {
+   "name": "tumor_molecule",
+   "D": 2.0,
+   "decay": 0.1,
+   "dirichlet": false
+  },
+  {
+   "name": "cytokine",
+   "D": 0.003,
+   "decay": 0.01,
+   "dirichlet": false
+  }
+ ],
+ "types": [
+  {
+   "name": "tumor",
+   "volume": 3.0,
+   "secretion": [
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "uptake": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "export": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "t_cell",
+   "volume": 2.0,
+   "secretion": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "uptake": [
+    1.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "export": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "macrophage",
+   "volume": 2.0,
+   "secretion": [
+    10.0,
+    10.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uptake": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "export": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "indicators": {
+  "0.01": {
+   "substrates": [
+    {
+     "name": "anti_tumoral_factor",
+     "r": 0.03,
+     "lambda_dt": 1e-05
+    },
+    {
+     "name": "pro_tumoral_factor",
+     "r": 0.03,
+     "lambda_dt": 1e-05
+    },
+    {
+     "name": "drug_1",
+     "r": 0.0,
+     "lambda_dt": 0.0005
+    },
+    {
+     "name": "tumor_molecule",
+     "r": 0.02,
+     "lambda_dt": 0.001
+    },
+    {
+     "name": "cytokine",
+     "r": 3e-05,
+     "lambda_dt": 0.0001
+    }
+   ],
+   "cells": [
+    {
+     "name": "tumor",
+     "nu": 3.0,
+     "k": 3.0,
+     "k_dt": 0.03
+    },
+    {
+     "name": "t_cell",
+     "nu": 2.0,
+     "k": 2.0,
+     "k_dt": 0.02
+    },
+    {
+     "name": "macrophage",
+     "nu": 2.0,
+     "k": 20.0,
+     "k_dt": 0.2
+    }
+   ]
+  },
+  "0.02": {
+   "substrates": [
+    {
+     "name": "anti_tumoral_factor",
+     "r": 0.06,
+     "lambda_dt": 2e-05
+    },
+    {
+     "name": "pro_tumoral_factor",
+     "r": 0.06,
+     "lambda_dt": 2e-05
+    },
+    {
+     "name": "drug_1",
+     "r": 0.0,
+     "lambda_dt": 0.001
+    },
+    {
+     "name": "tumor_molecule",
+     "r": 0.04,
+     "lambda_dt": 0.002
+    },
+    {
+     "name": "cytokine",
+     "r": 6e-05,
+     "lambda_dt": 0.0002
+    }
+   ],
+   "cells": [
+    {
+     "name": "tumor",
+     "nu": 3.0,
+     "k": 3.0,
+     "k_dt": 0.06
+    },
+    {
+     "name": "t_cell",
+     "nu": 2.0,
+     "k": 2.0,
+     "k_dt": 0.04
+    },
+    {
+     "name": "macrophage",
+     "nu": 2.0,
+     "k": 20.0,
+     "k_dt": 0.4
+    }
+   ]
+  },
+  "0.025": {
+   "substrates": [
+    {
+     "name": "anti_tumoral_factor",
+     "r": 0.07500000000000001,
+     "lambda_dt": 2.5e-05
+    },
+    {
+     "name": "pro_tumoral_factor",
+     "r": 0.07500000000000001,
+     "lambda_dt": 2.5e-05
+    },
+    {
+     "name": "drug_1",
+     "r": 0.0,
+     "lambda_dt": 0.0012500000000000002
+    },
+    {
+     "name": "tumor_molecule",
+     "r": 0.05,
+     "lambda_dt": 0.0025000000000000005
+    },
+    {
+     "name": "cytokine",
+     "r": 7.500000000000001e-05,
+     "lambda_dt": 0.00025
+    }
+   ],
+   "cells": [
+    {
+     "name": "tumor",
+     "nu": 3.0,
+     "k": 3.0,
+     "k_dt": 0.07500000000000001
+    },
+    {
+     "name": "t_cell",
+     "nu": 2.0,
+     "k": 2.0,
+     "k_dt": 0.05
+    },
+    {
+     "name": "macrophage",
+     "nu": 2.0,
+     "k": 20.0,
+     "k_dt": 0.5
+    }
+   ]
+  },
+  "0.05": {
+   "substrates": [
+    {
+     "name": "anti_tumoral_factor",
+     "r": 0.15000000000000002,
+     "lambda_dt": 5e-05
+    },
+    {
+     "name": "pro_tumoral_factor",
+     "r": 0.15000000000000002,
+     "lambda_dt": 5e-05
+    },
+    {
+     "name": "drug_1",
+     "r": 0.0,
+     "lambda_dt": 0.0025000000000000005
+    },
+    {
+     "name": "tumor_molecule",
+     "r": 0.1,
+     "lambda_dt": 0.005000000000000001
+    },
+    {
+     "name": "cytokine",
+     "r": 0.00015000000000000001,
+     "lambda_dt": 0.0005
+    }
+   ],
+   "cells": [
+    {
+     "name": "tumor",
+     "nu": 3.0,
+     "k": 3.0,
+     "k_dt": 0.15000000000000002
+    },
+    {
+     "name": "t_cell",
+     "nu": 2.0,
+     "k": 2.0,
+     "k_dt": 0.1
+    },
+    {
+     "name": "macrophage",
+     "nu": 2.0,
+     "k": 20.0,
+     "k_dt": 1.0
+    }
+   ]
+  },
+  "0.1": {
+   "substrates": [
+    {
+     "name": "anti_tumoral_factor",
+     "r": 0.30000000000000004,
+     "lambda_dt": 0.0001
+    },
+    {
+     "name": "pro_tumoral_factor",
+     "r": 0.30000000000000004,
+     "lambda_dt": 0.0001
+    },
+    {
+     "name": "drug_1",
+     "r": 0.0,
+     "lambda_dt": 0.005000000000000001
+    },
+    {
+     "name": "tumor_molecule",
+     "r": 0.2,
+     "lambda_dt": 0.010000000000000002
+    },
+    {
+     "name": "cytokine",
+     "r": 0.00030000000000000003,
+     "lambda_dt": 0.001
+    }
+   ],
+   "cells": [
+    {
+     "name": "tumor",
+     "nu": 3.0,
+     "k": 3.0,
+     "k_dt": 0.30000000000000004
+    },
+    {
+     "name": "t_cell",
+     "nu": 2.0,
+     "k": 2.0,
+     "k_dt": 0.2
+    },
+    {
+     "name": "macrophage",
+     "nu": 2.0,
+     "k": 20.0,
+     "k_dt": 2.0
+    }
+   ]
+  }
+ },
+ "reference": {
+  "ref_dt": 0.001,
+  "richardson": true,
+  "error_of_h_run": 0.0007579248744640446
+ },
+ "threshold": 0.017006666008153454,
+ "e_project": 0.017006666008153454,
+ "rows": [
+  {
+   "scheme": "default",
+   "dt": 0.01,
+   "step1": [],
+   "e": 0.017006666008153454,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.017006666008153454,
+    "pro_tumoral_factor": 0.017006666008153454,
+    "tumor_molecule": 0.011817147844352721,
+    "cytokine": 3.012563871647183e-05
+   },
+   "min_rel": 0.0,
+   "seconds": 0.117655982,
+   "speed": 1.0,
+   "step3": true
+  },
+  {
+   "scheme": "default",
+   "dt": 0.02,
+   "step1": [],
+   "e": 0.03328014845117574,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.03328014845117574,
+    "pro_tumoral_factor": 0.03328014845117574,
+    "tumor_molecule": 0.02340253814926939,
+    "cytokine": 6.02450000892032e-05
+   },
+   "min_rel": 0.0,
+   "seconds": 0.059068415,
+   "speed": 1.9918594734597164,
+   "step3": false
+  },
+  {
+   "scheme": "default",
+   "dt": 0.025,
+   "step1": [],
+   "e": 0.041251284389975065,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.041251284389975065,
+    "pro_tumoral_factor": 0.041251284389975065,
+    "tumor_molecule": 0.029108939520048182,
+    "cytokine": 7.530229246246911e-05
+   },
+   "min_rel": 0.0,
+   "seconds": 0.047269921,
+   "speed": 2.4890242994059584,
+   "step3": false
+  },
+  {
+   "scheme": "default",
+   "dt": 0.05,
+   "step1": [],
+   "e": 0.0790553891853666,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.0790553891853666,
+    "pro_tumoral_factor": 0.0790553891853666,
+    "tumor_molecule": 0.056783475112316,
+    "cytokine": 0.00015056488132408582
+   },
+   "min_rel": 0.0,
+   "seconds": 0.023925969,
+   "speed": 4.91750123056667,
+   "step3": false
+  },
+  {
+   "scheme": "default",
+   "dt": 0.1,
+   "step1": [],
+   "e": 0.14681088823778818,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.14681088823778818,
+    "pro_tumoral_factor": 0.14681088823778818,
+    "tumor_molecule": 0.10797489555136192,
+    "cytokine": 0.00030097079668219684
+   },
+   "min_rel": 0.0,
+   "seconds": 0.011836166,
+   "speed": 9.940379511405974,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.01,
+   "step1": [],
+   "e": 0.007790926987377876,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.007790926987377876,
+    "pro_tumoral_factor": 0.007790926987377876,
+    "tumor_molecule": 0.004870841960294236,
+    "cytokine": 3.7070047704913037e-06
+   },
+   "min_rel": 0.0,
+   "seconds": 0.124277768,
+   "speed": 0.9467178554413691,
+   "step3": true
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.02,
+   "step1": [],
+   "e": 0.016128279784794804,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.016128279784794804,
+    "pro_tumoral_factor": 0.016128279784794804,
+    "tumor_molecule": 0.009906675862093206,
+    "cytokine": 7.405687873001579e-06
+   },
+   "min_rel": 0.0,
+   "seconds": 0.060430709,
+   "speed": 1.9469568361344232,
+   "step3": true
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.025,
+   "step1": [],
+   "e": 0.0204838674940076,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.0204838674940076,
+    "pro_tumoral_factor": 0.0204838674940076,
+    "tumor_molecule": 0.012483485571792834,
+    "cytokine": 9.251877184353027e-06
+   },
+   "min_rel": 0.0,
+   "seconds": 0.048654693,
+   "speed": 2.4181836272196806,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.05,
+   "step1": [],
+   "e": 0.04378912016379879,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.04378912016379879,
+    "pro_tumoral_factor": 0.04378912016379879,
+    "tumor_molecule": 0.02590335470702787,
+    "cytokine": 1.8451315577892367e-05
+   },
+   "min_rel": 0.0,
+   "seconds": 0.025092945,
+   "speed": 4.688807232471119,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.1,
+   "step1": [],
+   "e": 0.09612944818758055,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.09612944818758055,
+    "pro_tumoral_factor": 0.09612944818758055,
+    "tumor_molecule": 0.05496560676272629,
+    "cytokine": 3.669308744343374e-05
+   },
+   "min_rel": 0.0,
+   "seconds": 0.011314658,
+   "speed": 10.398545143830242,
+   "step3": false
+  },
+  {
+   "scheme": "cn_adi",
+   "dt": 0.01,
+   "step1": [],
+   "e": 0.0005589643768350034,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.0005589643768350034,
+    "pro_tumoral_factor": 0.0005589643768350034,
+    "tumor_molecule": 0.0001270014355050573,
+    "cytokine": 1.8712803695058257e-07
+   },
+   "min_rel": 0.0,
+   "seconds": 0.138894423,
+   "speed": 0.8470893176178861,
+   "step3": true
+  },
+  {
+   "scheme": "cn_adi",
+   "dt": 0.02,
+   "step1": [],
+   "e": 0.0022003261647803893,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.0022003261647803893,
+    "pro_tumoral_factor": 0.0022003261647803893,
+    "tumor_molecule": 0.0005012198078602738,
+    "cytokine": 7.374808893252691e-07
+   },
+   "min_rel": 0.0,
+   "seconds": 0.076774149,
+   "speed": 1.5324947724265887,
+   "step3": true
+  },
+  {
+   "scheme": "cn_adi",
+   "dt": 0.025,
+   "step1": [],
+   "e": 0.0034258191923319734,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.0034258191923319734,
+    "pro_tumoral_factor": 0.0034258191923319734,
+    "tumor_molecule": 0.0007817432096331932,
+    "cytokine": 1.1502197049512071e-06
+   },
+   "min_rel": 0.0,
+   "seconds": 0.06430602,
+   "speed": 1.8296262465007163,
+   "step3": true
+  },
+  {
+   "scheme": "cn_adi",
+   "dt": 0.05,
+   "step1": [],
+   "e": 0.013458574285131105,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.013458574285131105,
+    "pro_tumoral_factor": 0.013458574285131105,
+    "tumor_molecule": 0.0031147698344414477,
+    "cytokine": 4.588849638659058e-06
+   },
+   "min_rel": 0.0,
+   "seconds": 0.038940725,
+   "speed": 3.021412210481443,
+   "step3": true
+  },
+  {
+   "scheme": "cn_adi",
+   "dt": 0.1,
+   "step1": [],
+   "e": 0.05067733893486157,
+   "e_by_substrate": {
+    "anti_tumoral_factor": 0.05067733893486157,
+    "pro_tumoral_factor": 0.05067733893486157,
+    "tumor_molecule": 0.012364280758427335,
+    "cytokine": 1.8328022951504763e-05
+   },
+   "min_rel": 0.0,
+   "seconds": 0.017881804,
+   "speed": 6.579648339731271,
+   "step3": false
+  }
+ ],
+ "largest_dt": {
+  "default": 0.01,
+  "exp_strang": 0.02,
+  "cn_adi": 0.05
+ },
+ "wall_s": 1.0572128295898438
+}

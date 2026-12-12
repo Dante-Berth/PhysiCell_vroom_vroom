@@ -1,0 +1,49 @@
+% included by dt_solver_en.tex, section F.5; numbers from update_macros.tex
+The thesis appendix ``An accelerated PhysiCell build'' measured the gain of the fork on our model and on the PhysiCell sample projects. We ran the same scripts again (\code{phd/figures/bench\_ladder.py}, \code{bench\_projects.py}). The original 1.14.2 builds and the manuscript builds were kept unchanged, and the new build was added.
+
+\begin{defi}[label=def:ladder]{Builds and levels}
+\textbf{Builds.} Original: PhysiCell 1.14.2. Manuscript vroom: the fork built on 9--10 December, used in the thesis. New vroom: the fork with the faster draw (F.2), options off unless stated.
+
+\textbf{Levels on our model} (dt $0.01$, $1000$ counted steps, same initial condition and same actions):
+\begin{itemize}[leftmargin=*]
+  \item A: one environment, one thread; B: the same with the other build;
+  \item C: twelve vectorized environments, one thread each, new vroom; E: the same with the original.
+\end{itemize}
+\textbf{Sample projects.} The $\pjN$ projects of 1.14.2, each run for the same simulated time with $t=1$, $6$ and $12$ OpenMP threads; the builds alternate on the same cores, three times.
+\end{defi}
+
+\begin{prop}[label=prop:bench]{The new build keeps the gain of the thesis and adds $\ldNewVsOldPct\,\%$ on our model}
+(i) Our model, one environment: new vroom makes $\ldOB\pm\ldOBSd$ steps per second against $\ldOA\pm\ldOASd$ for the original, $\ldOGainOne\times$ (thesis $\thLadderOne\times$); with twelve environments on both sides, $\ldOC\pm\ldOCSd$ against $\ldOE\pm\ldOESd$, $\ldOGainTwelve\times$ (thesis $\thLadderTwelve\times$). (ii) Against the manuscript vroom: the same rewards on $\ldIdentPrefix/\ldSteps$ steps, and $\ldNewVsOld\times$ the speed ($\ldNewOne$ against $\ldOldOne$ steps per second). (iii) Sample projects: geometric mean of the gain against the original $\pjGNewOne\times$ ($t=1$), $\pjGNewSix\times$ ($t=6$), $\pjGNewTwelve\times$ ($t=12$); against the manuscript vroom $\pjNewOldOne\times$ at $t=1$. Consequence: the thesis numbers remain valid for the new build. The repeats detect no case where the new build is slower.
+\end{prop}
+\begin{demo}[prop:bench]{alternated runs, one change at a time}
+\textbf{Idea of the proof.} Each comparison runs two builds alternately on the same cores, so the state of the machine affects both.
+
+\hyp{the machine is free (no seed study running); three repeats per level.}
+(1) Ladder: levels in rotated order at each repeat; reward check between A and B.
+(2) Projects: four builds (original, manuscript, new, new with \code{PHYSICELL\_SKIP\_ZERO\_DRAWS=1}) in rotated order, three repeats.
+(3) At $t=1$ the ratio new/manuscript lies in $[\pjNewOldMinOne,\pjNewOldMaxOne]$ on the $\pjN$ projects; at $t=6$ and $12$ it lies in $[\pjNewOldMinSix,\pjNewOldMaxSix]$ and $[\pjNewOldMinTwelve,\pjNewOldMaxTwelve]$, with runs of one to five seconds.
+
+\textbf{Where it stops holding.} At $6$ and $12$ threads, the spread between repeats is larger than the differences between the two vroom builds. \hfill$\square$
+\end{demo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_upd_projects}
+\caption{The $\pjN$ PhysiCell sample projects, mean of three runs. (a)~Gain $T_{orig}/T_{new}$ of the new build over the original 1.14.2, with $t=1$, $6$, $12$ OpenMP threads (log scale). (b)~Ratio $T_{old}/T_{new}$ of the manuscript build over the new build.}
+\label{fig:updprojects}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{The gains of the thesis are reproduced}: $\pjGNewOne\times$ at $t=1$ (thesis $\thGainOne$), $\pjGNewSix\times$ at $t=6$ ($\thGainSix$), $\pjGNewTwelve\times$ at $t=12$ ($\thGainTwelve$); $\pjFasterOne$ of $\pjN$ projects are faster by more than $5\,\%$, \code{physimess} is not (panel a).
+  \item \textbf{On the sample projects, the faster draw changes nothing measurable} (panel b, $t=1$: $\pjNewOldOne\times$). Probable reason (not measured): in an executable, the thread-local generator was already cheap. The cost came from \code{\_\_tls\_get\_addr} in the shared library of the Python extension.
+  \item \textbf{On our model}, which runs through that extension, the new build gains $\ldNewVsOldPct\,\%$ with identical rewards.
+  \item \textbf{With the two options}, our model runs at $\ldSOne\pm\ldSOneSd$ steps per second, $\ldSVsOld\times$ the manuscript build ($\ldSGainOne\times$ the original, estimated across two runs); the skip option alone gives $\pjSkipOne\times$ on the projects at $t=1$ (up to $\pjSkipMaxOne\times$).
+\end{itemize}
+\textbf{Conclusion:} nothing changes for the thesis; the appendix numbers hold. For training, the next gains are the two options and $\Delta t=0.1$ (F.3).
+\end{analyse}
+
+\piege{``The new build is slower than in the thesis: $\ldOB$ against $\thVroomSps$ steps per second.'' The original is slower by the same factor on this day ($\ldOA$ against $\thOrigSps$): the laptop ran slower than on 9 December. Check: compare ratios from the same run, never speeds from two different days.}
+
+\begin{mesure}{re-benchmark, 12 Dec.\ 2026, \code{exploration/perf\_bench/rebench\_2026-12-12/}}
+Measured: i7-13800H, machine free; A and B on CPU 0; C and E on the six P-cores then six E-cores. Ladder runs \code{ladder\_enh\_vs\_enh2} (A = manuscript, B = new), \code{ladder\_orig\_vs\_enh2} (A, E = original; B, C = new), \code{ladder\_enh\_vs\_enh2\_optin} (B, C = new with both options, which change the random stream: $0$ identical steps). Estimated: gains of the options against the original divide speeds from two runs.
+\end{mesure}

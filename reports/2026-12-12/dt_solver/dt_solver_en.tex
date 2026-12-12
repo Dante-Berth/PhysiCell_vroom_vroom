@@ -1,0 +1,804 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[english]{cours}
+\usepackage{array}
+\input{dtsolver_macros}
+\input{update_macros}
+\input{dtcheck_macros}
+
+\title{Can PhysiCell use a larger diffusion time step without changing the episodes?\\[2pt]\large Report on the $\Delta t$ seed studies, the exponential cell step and a Crank--Nicolson ADI solver}
+\author{Alexandre Bertin}
+\date{12 December 2026 (final for the training configuration; influx configuration not tested at scale)\\[2pt]\small Rebuilt by \code{exploration/dt\_seeds/report\_data.py} and \code{make\_report\_figures.py}. French version: \code{dt\_solver\_fr.pdf}}
+
+\begin{document}\sloppy
+\maketitle
+
+\begin{resume}
+PhysiGym trains a reinforcement-learning agent on a PhysiCell simulation of a tumour. A training episode lasts at most $480$ gym steps, and one gym step is $15$ minutes of simulated time. During each gym step, PhysiCell updates the chemical substrates (diffusion and decay) every $\Delta t=0.01$~min: it calls the diffusion solver $1500$ times. This takes a large part of the run time.
+
+\smallskip
+This report asks one question: can we use a larger $\Delta t$, so that training is faster, without changing the results of the episodes? To answer it, we run the same episodes (same random seeds, \nSeeds{} seeds per setting) with the current setting and with each new setting, and we compare episode length, return and cell counts.
+
+\smallskip
+Main results:
+\begin{itemize}[leftmargin=*,nosep]
+  \item With $\Delta t=0.025$, no measured quantity changes by more than $\dMax$ standard deviations, and a gym step is $\spB\times$ faster.
+  \item With $\Delta t=0.1$ and a new way to apply the cell sources and sinks (\code{exp\_strang}), the episodes are still equivalent, and a gym step is $\updSpESt\times$ faster.
+  \item A new, more accurate solver (Crank--Nicolson ADI) also gives equivalent episodes at $\Delta t=0.05$, but it is only $\gainCNvsB\,\%$ faster than $\Delta t=0.025$.
+  \item At large $\Delta t$, the diffusion solver is no longer the main cost: most of the remaining time is in two loops of the cell mechanics.
+  \item We found and fixed a bug: with every solver except the default one, the substrate gradients were zero.
+  \item Our version of PhysiCell is $\ldOGainOne\times$ faster than the original one on our model, and $\pjGNewOne\times$ faster on the $\pjN$ sample projects of PhysiCell (one thread, geometric mean).
+  \item Section~\ref{sec:G} gives a method in four steps to decide whether a larger $\Delta t$ is acceptable for any PhysiCell project. A script runs the first three steps in seconds to minutes. It accepts a larger $\Delta t$ for $\dcNGain$ of the $\dcN$ sample projects.
+\end{itemize}
+\smallskip
+Not tested yet: the influx configuration, where substrate enters through the wall of the domain.
+\end{resume}
+
+\begin{modeemploi}
+Eight questions, one section each:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{M. Why can $\Delta t$ grow without breaking the simulator?} The mathematics, with images (Section~\ref{sec:M}).
+  \item \textbf{A. What does a gym step cost, and how much can \texorpdfstring{$\Delta t$}{dt} save?} Cost model $R+c\,n$ (Section~\ref{sec:A}).
+  \item \textbf{B. How large is the numerical error, and what do \code{exp\_strang} and CN-ADI change?} Order of convergence (Section~\ref{sec:B}).
+  \item \textbf{C. Is CN-ADI stable with the Dirichlet wall of the influx configuration?} Number $r$ and the guard (Section~\ref{sec:C}).
+  \item \textbf{D. Why did the first CN-ADI episodes differ?} The gradient strides (Section~\ref{sec:D}).
+  \item \textbf{E. Do the episodes change?} Equivalence on \nSeeds{} seeds (Section~\ref{sec:E}).
+  \item \textbf{F. Update: where does the fixed part go, and how far can $\Delta t$ grow?} Profile, faster draws, $\Delta t=0.1$, the $479$-step trap, speed against the original (Section~\ref{sec:F}).
+  \item \textbf{G. How to decide $\Delta t$ for any PhysiCell project?} Four steps, a tool, our model and the sample projects (Section~\ref{sec:G}).
+\end{itemize}
+\textbf{Only five minutes? Read the conclusion (Section~\ref{sec:concl}) and its ten points.}
+
+\smallskip
+\legendecouleurs
+\end{modeemploi}
+
+\tableofcontents
+
+%==========================================================================
+\section{Introduction}
+\label{sec:intro}
+
+\paragraph{Context.} PhysiGym \citep{physigym_preprint} turns a PhysiCell model \citep{ghaffarizadeh2018physicell} of the tumour microenvironment into a Gymnasium environment, so that a reinforcement-learning agent can be trained on it. At each gym step, the agent chooses an action, and the simulation then advances by $\Delta t_{\mathrm{gym}}=15$~min. During these $15$ minutes, two things happen:
+\begin{itemize}[leftmargin=*,nosep]
+  \item BioFVM \citep{ghaffarizadeh2016biofvm} updates five substrates (\code{anti}, \code{pro}, \code{drug\_1}, \code{tumor\_molecule}, \code{cytokine}) on a $63\times63$ grid. It computes their diffusion and decay every $\Delta t=0.01$~min.
+  \item The cells move every $0.1$~min.
+\end{itemize}
+Our version of PhysiCell is already faster than the original one, with exactly the same results (Section~\ref{sec:F}).
+
+\paragraph{Problem.} The changes that keep exactly the same results are mostly done. The remaining large gains change the results a little. The simplest one is a larger $\Delta t$: with a $\Delta t$ ten times larger, the solver runs ten times less often. A larger $\Delta t$ always changes the substrate field a little. What matters for training is whether it changes the \emph{episodes}: how long they last, the return the agent receives, and the number of cells. A second question follows: does a more accurate solver allow an even larger $\Delta t$?
+
+\paragraph{Related work.} BioFVM uses the locally one-dimensional (LOD) method \citep{yanenko1971}. It solves diffusion in one direction at a time, with an implicit Euler step, which is first-order accurate in time. Crank--Nicolson \citep{crank1947} is second-order accurate; \citet{peaceman1955} gave a version of it that also works one direction at a time (ADI). When two parts of an equation are solved one after the other (splitting), the symmetric order of \citet{strang1968} keeps second-order accuracy. Crank--Nicolson can lose accuracy when the data are not smooth \citep{rannacher1984}, as near the cells. To show that two settings give the same episodes, we use the equivalence test of \citet{schuirmann1987}, with the confidence intervals of Welch's test \citep{welch1947}. Amdahl's law \citep{amdahl1967} gives the largest possible speed-up when only one part of the run becomes faster.
+
+\paragraph{Contributions.}
+\begin{enumerate}[label=(\arabic*)]
+  \item The BioFVM equation, how BioFVM advances it in time, and the mathematics in simple terms: why the solution stays positive for every $\Delta t$, and why splitting moves the steady state a little (Section~\ref{sec:M}).
+  \item A cost model of the gym step, and the largest speed-up that a larger $\Delta t$ can give (Section~\ref{sec:A}).
+  \item Two new numerical methods: a more accurate way to apply the cell sources and sinks (\code{exp\_strang}), and a second-order solver (\code{cn\_adi}). We measure how fast their error decreases with $\Delta t$ (Section~\ref{sec:B}).
+  \item The largest $\Delta t$ for which CN-ADI stays stable with a fixed value on the wall (Dirichlet), and a guard against larger values (Section~\ref{sec:C}).
+  \item A bug, now fixed: with every solver except LOD, the gradients were zero (Section~\ref{sec:D}).
+  \item Three seed studies of \nSeeds{} paired episodes each (Section~\ref{sec:E}).
+  \item An update (Section~\ref{sec:F}): where the time that does not depend on $\Delta t$ is spent; a faster random draw with exactly the same results; seed studies at $\Delta t=0.05$ and $0.1$; why episodes stop at $479$ steps instead of $480$; and the speed benchmarks of the thesis, run again.
+  \item A method in four steps to decide $\Delta t$ for any PhysiCell project, a script that runs the first three steps from the project's XML file, and its results on our model and on the $\dcN$ sample projects (Section~\ref{sec:G}).
+\end{enumerate}
+
+\paragraph{Outline.} Section~\ref{sec:M} explains the mathematics. Sections~\ref{sec:A} to~\ref{sec:E} give, in order: the cost, the numerical error, the stability with a wall, the bug, and the episodes. Section~\ref{sec:F} is the update of 12 December, and Section~\ref{sec:G} the method to decide $\Delta t$. The conclusion (Section~\ref{sec:concl}) gives the points to remember, the limits and the next steps.
+
+%==========================================================================
+\section{M. The mathematics, gently: why can \texorpdfstring{$\Delta t$}{dt} grow without breaking the simulator?}
+\label{sec:M}
+
+This section explains the ideas before the measurements. Each idea starts with an image from an earlier note (\emph{How fast can the simulation ``blink''?}, \code{exploration/latex/timestep\_speed\_limits}), followed by the mathematics behind it.
+
+\paragraph{What BioFVM solves.} The whole report is about one equation per substrate, and about how BioFVM advances it in time \citep{ghaffarizadeh2016biofvm}.
+
+\begin{defi}[label=def:biofvm]{The BioFVM equation and its time step}
+\textbf{Idea.} A substrate spreads (diffusion) and slowly disappears (decay). Each cell takes it up or releases it at its own position. BioFVM advances the field with implicit steps, one direction at a time, and then applies the cells.
+
+\textbf{Objects.}
+\begin{itemize}[leftmargin=*]
+  \item $\rho(\mathbf x,t)$: density of one substrate (substrate units). There is one equation per substrate; BioFVM does not couple the substrates.
+  \item $D$, $\lambda$: diffusion coefficient (µm$^2$/min) and decay rate (1/min).
+  \item Cell $q$ at position $\mathbf x_q$: volume $W_q$ (µm$^3$), secretion and uptake rates $S_q$, $U_q$ (1/min), saturation density $\rho^\ast_q$, net export $E_q$ (substrate units$\cdot$µm$^3$/min); $\delta$: point mass at the cell.
+  \item Boundary: zero flux, or a Dirichlet value imposed on the wall voxels. Bulk source terms of BioFVM exist but are not used in this configuration.
+  \item On the grid: $\rho_i^n$, density in voxel $i$ at step $n$; $V_{\mathrm{voxel}}$, voxel volume; $\nu=W_q/V_{\mathrm{voxel}}$; $c_1=D\Delta t/\Delta x^2$ (equal to $r$) and $c_2=\lambda\Delta t/2$, the decay shared between the two directions.
+\end{itemize}
+\[
+\cadre{\begin{aligned}
+&\frac{\partial\rho}{\partial t}=D\nabla^2\rho-\lambda\rho+\sum_q\delta(\mathbf x-\mathbf x_q)\,W_q\bigl[S_q(\rho^\ast_q-\rho)-U_q\rho\bigr]+\sum_q\delta(\mathbf x-\mathbf x_q)\,E_q\\[2pt]
+&\text{LOD:}\ (1+2c_1+c_2)\,\rho_i^{\mathrm{new}}-c_1\bigl(\rho_{i-1}^{\mathrm{new}}+\rho_{i+1}^{\mathrm{new}}\bigr)=\rho_i^{\mathrm{old}}\ \ (\text{walls: }1+c_1+c_2)\\[2pt]
+&\text{cells:}\quad \rho_i\leftarrow\frac{\rho_i+\Delta t\,\nu S_q\rho^\ast_q}{1+\Delta t\,\nu(S_q+U_q)}+\frac{\Delta t\,E_q}{V_{\mathrm{voxel}}}
+\end{aligned}}
+\]
+\textbf{Example.} For \code{pro} at $\Delta t=0.01$: $c_1=3\times0.01/1=0.03$ and $c_2=0.001\times0.01/2=5\cdot10^{-6}$. Each row of the tridiagonal system has the diagonal $1.060005$ and the neighbours $-0.03$. The Thomas algorithm solves it along $x$, then along $y$ (\code{BioFVM\_solvers.cpp}, \code{LOD\_2D}). The cell update is in \code{set\_internal\_uptake\_constants} (\code{BioFVM\_basic\_agent.cpp}).
+\end{defi}
+On the grid, the point mass $\delta$ becomes $1/V_{\mathrm{voxel}}$ in the voxel of the cell. This gives the factor $\nu$, called the ``hidden multiplier'' in the earlier note. The rest of the section explains these three lines with images.
+
+\paragraph{An orchestra with one conductor.} PhysiCell works like an orchestra. The conductor beats a steady pulse, and one beat is $\Delta t$. The main loop moves forward one beat at a time. Some musicians play on every beat: diffusion, and the secretion and uptake of every cell. Others play every tenth beat: mechanics, every $0.1$~min. Others play very rarely: phenotype, every $6$~min. Every $15$~min the audience claps: PhysiGym stops the simulation, and the agent observes and acts. This picture gives two rules. First, $\Delta t\le0.1$~min, otherwise mechanics plays late. Second, $\Delta t$ must divide $0.1$, $6$ and $15$ exactly. The values $0.01$, $0.025$, $0.05$ and $0.1$ respect both rules.
+
+\paragraph{Filming a hummingbird.} To film a hummingbird, a camera needs many frames per second, because the wings move fast. With too few frames, the motion looks wrong. Here one frame is one beat $\Delta t$, and the fast things are the processes of the model that change quickly. The next definition gives the time that each process needs.
+
+\begin{defi}[label=def:scales]{Time scales of the model}
+\textbf{Idea.} Each process has its own natural time. A step much shorter than this time follows the process. A step longer than this time jumps over it.
+
+\textbf{Objects.}
+\begin{itemize}[leftmargin=*]
+  \item $D$, $\lambda$: diffusion coefficient (µm$^2$/min) and decay rate (1/min) of a substrate, from the configuration.
+  \item $\Delta x=1$~µm: voxel size; $L=63$~µm: side of the domain.
+  \item $\tau_D=\Delta x^2/D$: time to diffuse over one voxel (min). $\tau_{\mathrm{dom}}=L^2/(\pi^2D)$: time for the slowest mode of the whole domain (min).
+  \item $\tau_\lambda=1/\lambda$: decay time (min). $\tau_k=1/k$: time of the cell relaxation of Definition~\ref{def:cell} (min).
+  \item The ratio $\Delta t/\tau$ (no unit) says how much of a process one step covers. For diffusion it is $r=\Delta t/\tau_D$ (Definition~\ref{def:r}); for a cell it is $k\Delta t$.
+\end{itemize}
+\[
+\cadre{\tau_D=\frac{\Delta x^2}{D},\qquad \tau_{\mathrm{dom}}=\frac{L^2}{\pi^2D},\qquad \tau_\lambda=\frac1\lambda,\qquad \tau_k=\frac1k}
+\]
+\textbf{Example.} \code{pro} has $D=3$: $\tau_D=\tauDPro$~min, so at $\Delta t=0.025$ one step covers $r=\rBPro$ of it. A macrophage under the rules has $k=\kMac$/min: $\tau_k=\tauK$~min, so $k\Delta t=\khB$. So the fast process is the cell, not diffusion: the cells are the hummingbird.
+\end{defi}
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+substrate & $D$ (µm$^2$/min) & $\lambda$ (1/min) & $\tau_D$ (min) & $\tau_{\mathrm{dom}}$ (min) & $\tau_\lambda$ (min) & $r$ at $\Delta t=0.025$\\
+\midrule
+\code{anti}, \code{pro} & 3 & 0.001 & \tauDPro & \tauDomPro & \tauLPro & \rBPro\\
+\code{drug\_1} (influx) & 30 & 0.05 & \tauDDrug & \tauDomDrug & \tauLDrug & \rBDrug\\
+\code{tumor\_molecule} & 2 & 0.1 & \tauDTmol & \tauDomTmol & \tauLTmol & \rBTmol\\
+\code{cytokine} & 0.003 & 0.01 & \tauDCyto & \tauDomCyto & \tauLCyto & $<0.001$\\
+\midrule
+macrophage cell step & \multicolumn{5}{l}{$k=\kMac$/min, $\tau_k=\tauK$~min} & $k\Delta t=\khB$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\lire{If $\Delta t/\tau$ is much smaller than $1$, one step follows the real curve. If $\Delta t/\tau$ is about $1$ or more, the step jumps over the change, and the result depends only on \emph{where the step lands}. At $\Delta t=0.025$, the steps follow diffusion well ($r\le\rBDrug$), but not the macrophage relaxation ($k\Delta t=\khB$). The earlier note used the rule of thumb $k\Delta t\le0.1$ with the base rates of the XML file. The rules raise the macrophage rates, so $k\Delta t$ is larger here.}
+
+When a step jumps over a fast change, three things can go wrong. The numbers can grow without limit (instability). They can take values with no physical meaning, such as negative concentrations. Or they can stay plausible but be wrong (inaccuracy). Proposition~\ref{prop:safe} deals with the first two dangers, and Proposition~\ref{prop:steady} with the third.
+
+\paragraph{A ball in a bowl.} An explicit step looks at the slope at the start and jumps. With a long jump, the ball passes the bottom of the bowl and climbs the other side, higher at each step. An implicit step chooses its landing point so that the slope \emph{at the end} of the jump agrees with the jump. It always lands inside the bowl.
+
+\begin{prop}[label=prop:safe]{The implicit steps cannot blow up or go negative, for any $\Delta t$}
+(i) One LOD direction step maps a non-negative field to a non-negative field, and never increases the largest value. (ii) Both cell steps (implicit and exact) give a value between the old value and the equilibrium $a/k$. (iii) CN-ADI keeps these guarantees only for $r\le1$; above, the measurements of Section~\ref{sec:C} apply. Consequence: with LOD, a larger $\Delta t$ can reduce accuracy, but it cannot break the simulation.
+\end{prop}
+\begin{demo}[prop:safe]{positivity and boundedness}
+\textbf{Idea of the proof.} The implicit matrix has a positive diagonal that is larger than the sum of its negative neighbours; its inverse then has only non-negative entries.
+
+\hyp{no-flux walls (or Dirichlet values between $0$ and the largest value); $D,\lambda\ge0$; $S,U\ge0$.}
+(1) A direction step solves $M\boldsymbol\rho^{\mathrm{new}}=\boldsymbol\rho^{\mathrm{old}}$ with $M$ the tridiagonal matrix of Definition~\ref{def:biofvm}: diagonal $1+2c_1+c_2$ (inside) or $1+c_1+c_2$ (walls), off-diagonal $-c_1$, with $c_1=r$ and $c_2=\lambda\Delta t/2$.
+(2) Each row sum of $M$ is $1+c_2\ge1$, and the off-diagonal entries are $\le0$. Such a matrix is an M-matrix: $M^{-1}$ has only entries $\ge0$, and $M^{-1}\mathbf 1=\mathbf 1/(1+c_2)$.
+(3) So $\boldsymbol\rho^{\mathrm{old}}\ge0$ gives $\boldsymbol\rho^{\mathrm{new}}\ge0$, and $\max\boldsymbol\rho^{\mathrm{new}}\le\max\boldsymbol\rho^{\mathrm{old}}/(1+c_2)$: (i), for every $r$.
+(4) Implicit cell step: $\dfrac{\rho+ha}{1+hk}=\dfrac{1}{1+hk}\,\rho+\dfrac{hk}{1+hk}\,\dfrac ak$, weights $\ge0$ with sum $1$. Exact step: weights $e^{-kh}$ and $1-e^{-kh}$. Both are averages of $\rho$ and $a/k$: (ii), for every $h$.
+(5) CN-ADI: the explicit half step has diagonal $1-r$; it is $\ge0$ only if $r\le1$: (iii).
+
+\textbf{Where it stops holding.} An explicit step (no inverse) loses (i) for $r>1/4$; a Dirichlet value re-imposed between the half steps of CN-ADI is outside this proof. \hfill$\square$
+\end{demo}
+\textbf{Toy example} (one cell, $\rho=0$, equilibrium $a/k=1$, $kh=3$): the exact value is $1-e^{-3}=0.950$; the implicit step gives $3/4=0.75$, inside $[0,1]$; an explicit step would give $0+3\times1=3$, three times past the equilibrium.
+
+A field can be positive and bounded and still be wrong. This third danger needs another argument.
+
+\paragraph{The path and the destination.} If you walk to a door with long steps or with short steps, the path changes, but the door does not. Here the door is the steady state. Near a secreting cell, the field reaches it in about $\tau_k=\tauK$~min, which is faster than the cell moves. So the question is: does a long step move the door itself?
+
+\begin{prop}[label=prop:steady]{The step size changes the path; splitting moves the destination by $O(\Delta t)$}
+Write the semi-discrete problem $\mathrm d\boldsymbol\rho/\mathrm dt=(A-K)\boldsymbol\rho+\mathbf a$, with $A$ the diffusion and decay matrix, $K$ the diagonal of the cell rates $k$, $\mathbf a$ the cell sources. (i) Implicit Euler applied to the whole problem has the exact steady state $(A-K)\boldsymbol\rho+\mathbf a=0$ for every $\Delta t$. (ii) The Lie splitting cells--diffusion of Definition~\ref{def:split} has a steady state shifted by $\Delta t\,A(\mathbf a-K\boldsymbol\rho)$; the split in $x$ then $y$ of LOD adds a shift $\Delta t\,A_xA_y\boldsymbol\rho$. (iii) The symmetric step and Peaceman--Rachford reduce the shift to $O(\Delta t^2)$. Consequence: the error does not grow during an episode. Near each cell, it stays roughly proportional to $\Delta t$, as measured in Section~\ref{sec:B} (order $\ordLOD$).
+\end{prop}
+\begin{demo}[prop:steady]{the shifted destination}
+\textbf{Idea of the proof.} At a steady state the step returns the same field; write this equation and compare it with $(A-K)\boldsymbol\rho+\mathbf a=0$.
+
+\hyp{constant rates and sources (cells fixed); $I-\Delta tA$ and $I+\Delta tK$ invertible (true by Proposition~\ref{prop:safe}).}
+(1) Whole problem: $\boldsymbol\rho=(I-\Delta t(A-K))^{-1}(\boldsymbol\rho+\Delta t\,\mathbf a)$ gives $-\Delta t(A-K)\boldsymbol\rho=\Delta t\,\mathbf a$, which is (i); $\Delta t$ cancels.
+(2) Lie: $\boldsymbol\rho=(I+\Delta tK)^{-1}\bigl((I-\Delta tA)^{-1}\boldsymbol\rho+\Delta t\,\mathbf a\bigr)$. Multiply by $(I-\Delta tA)(I+\Delta tK)$ and expand: $\Delta tK\boldsymbol\rho-\Delta tA\boldsymbol\rho-\Delta t^2AK\boldsymbol\rho=\Delta t\,\mathbf a-\Delta t^2A\mathbf a$.
+(3) Divide by $\Delta t$: $(A-K)\boldsymbol\rho+\mathbf a=\Delta t\,A(\mathbf a-K\boldsymbol\rho)$. The right side is the shift: it is not zero only where cells exchange molecules, spread by one diffusion step. The same algebra on $(I-\Delta tA_y)^{-1}(I-\Delta tA_x)^{-1}$ gives $(A_x+A_y)\boldsymbol\rho=\Delta t\,A_xA_y\boldsymbol\rho$ without sources: (ii).
+(4) (iii) follows from the second order of these steps (Proposition~\ref{prop:order}); we did not compute the $\Delta t^2$ term.
+
+\textbf{Where it stops holding.} Moving cells and rules that change $S$ or $U$ move the destination itself; the argument holds if the field follows it faster than it moves ($\tau_k\ll$ the time a cell needs to cross a voxel). \hfill$\square$
+\end{demo}
+
+\paragraph{Two cooks taking turns.} The shift of (ii) comes from taking turns. Diffusion works for a whole step, then the cells work for a whole step, while in reality both work at the same time. The symmetric step gives the cells half a turn before diffusion and half a turn after it. The first error of the turns then cancels. This is \code{exp\_strang}.
+
+\paragraph{A swing that does not stop.} By Proposition~\ref{prop:stab}, CN-ADI with a large $r$ multiplies a fast mode by a factor close to $-1$ at each step. The mode changes sign but keeps its size, like a swing that nobody stops. Implicit Euler multiplies it by $1/(1+r\sigma)$, close to $0$, so the swing stops at once. So LOD is less accurate but always calm, and CN-ADI is more accurate but needs a moderate $r$.
+
+\piege{``CN-ADI is more accurate, so it is also safer.'' Accuracy and safety are two different properties. CN-ADI is second order, but it guarantees positivity only for $r\le1$, and it does not damp fast modes. LOD is first order, but it is positive and calm for every $\Delta t$ (Proposition~\ref{prop:safe}).}
+
+\begin{center}\small
+\begin{tabular}{@{}p{3.3cm}p{3.4cm}p{2.5cm}p{2.7cm}p{2.0cm}@{}}
+\toprule
+scheme & stable & positive & steady-state shift & order (measured)\\
+\midrule
+LOD + implicit (today) & every $\Delta t$ & every $\Delta t$ & $O(\Delta t)$ & $1$ ($\ordLOD$)\\
+LOD + \code{exp\_strang} & every $\Delta t$ & every $\Delta t$ & $O(\Delta t)$ (split $x$, $y$) & $1$ ($\ordLODES$)\\
+CN-ADI + \code{exp\_strang} & no wall: every $\Delta t$; wall: $r\le\rStable$ & guaranteed if $r\le1$ & $O(\Delta t^2)$ & $2$ ($\ordCN$)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\lire{\textbf{Weather and climate.} Two seeds of the simulator differ like two days of weather: divisions, deaths and random motion make two episodes differ even with the same scheme. A numerical shift is like a small change of climate. It matters for PhysiGym only if it is visible against the day-to-day weather. Mathematics cannot answer this, because the rules have thresholds that can amplify a small shift. Section~\ref{sec:E} measures it on \nSeeds{} seeds.}
+
+%==========================================================================
+\section{A. What does a gym step cost, and how much can \texorpdfstring{$\Delta t$}{dt} save?}
+\label{sec:A}
+
+A larger $\Delta t$ means fewer solver calls. But part of the time of a gym step does not depend on $\Delta t$ at all. A simple model that separates the two parts gives the largest possible gain.
+
+\begin{defi}[label=def:cost]{Cost of a gym step}
+\textbf{Idea.} A gym step costs one fixed part, plus one part per diffusion step.
+
+\textbf{Objects.}
+\begin{itemize}[leftmargin=*]
+  \item $\Delta t$: diffusion time step (min); the only parameter changed in the study.
+  \item $\Delta t_{\mathrm{gym}}=15$~min: simulated time of one gym step; does not depend on $\Delta t$.
+  \item $n=\Delta t_{\mathrm{gym}}/\Delta t$: number of diffusion steps per gym step (no unit).
+  \item $c$: wall time of one diffusion step (ms): the solver, the source and sink pass over the cells, the loop. It depends on the solver, not on $\Delta t$.
+  \item $R$: wall time of the rest of the gym step (ms): mechanics every $0.1$~min, phenotype every $6$~min, observation and reward. It does not depend on $\Delta t$.
+  \item $T(n)$: wall time of one gym step (ms).
+\end{itemize}
+\[
+\cadre{T(n)=R+c\,n,\qquad n=\frac{\Delta t_{\mathrm{gym}}}{\Delta t}}
+\]
+\textbf{Example.} Today $\Delta t=0.01$ gives $n=\nA$; $\Delta t=0.025$ gives $n=\nB$; $\Delta t=0.05$ gives $n=\nCN$.
+\end{defi}
+The model has two unknowns, $R$ and $c$, so two measured points are enough to fix them.
+
+\begin{prop}[label=prop:amdahl]{The gain from $\Delta t$ alone is bounded by $T(n_A)/R$}
+With the same solver, a larger $\Delta t$ can divide the time per gym step by at most $T(n_A)/R$. With the LOD measurements, this limit is $\amdahl\times$. Consequence: changing $\Delta t$ alone cannot give more than $\amdahl\times$. Larger gains must reduce $R$.
+\end{prop}
+\begin{demo}[prop:amdahl]{the bound on the gain}
+\textbf{Idea of the proof.} The fixed part remains when $n\to0$ \citep{amdahl1967}.
+
+\hyp{$R$ and $c$ do not depend on $\Delta t$; this holds if the episodes have the same cells (Section~\ref{sec:E}) and the solver is the same.}
+(1) $T(n)=R+c\,n\ge R$ for all $n\ge0$, because $c\ge0$.
+(2) So $T(n_A)/T(n)\le T(n_A)/R$.
+(3) Two points fix the line: $c=(T_A-T_B)/(n_A-n_B)$ and $R=T_A-c\,n_A$. With the medians $\msA$ and $\msB$~ms, $c=\costC$~µs and $R=\costR$~ms.
+
+\textbf{Where it stops holding.} A different solver has a different $c$; $R$ changes if the number of cells changes. \hfill$\square$
+\end{demo}
+\piege{``CN-ADI at $\Delta t=0.05$ has half the steps of $\Delta t=0.025$, so it should be about $2\times$ faster.'' It is not, for two reasons. The fixed part $R$ is $\costR$~ms of the $\msB$~ms at $\Delta t=0.025$, and fewer steps do not reduce it. And one CN-ADI step costs about $\ratioCN$ LOD steps (estimated below). Compare the measured times, not the numbers of steps.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_speed}
+\caption{Wall time per gym step. (a)~Distribution over the \nSeeds{} episodes of each setting (``arm''): A = LOD, $\Delta t=0.01$ (today); B = LOD, $\Delta t=0.025$; ES = LOD with \code{exp\_strang}, $\Delta t=0.025$; CN = CN-ADI with \code{exp\_strang}, $\Delta t=0.05$. Whiskers: 1.5 interquartile range. (b)~Medians against the number $n$ of diffusion steps per gym step; grey line: the model of Definition~\ref{def:cost} fitted on A and B; dotted: the fixed part $R$.}
+\label{fig:speed}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{B is $\spB\times$ faster than A} (median of the paired ratios; interquartile range $\spLoB$--$\spHiB$).
+  \item \textbf{CN is only $\gainCNvsB\,\%$ faster than B}: $\msCN$ against $\msB$~ms. One CN-ADI step costs about $\costCN$~µs, against $\costC$~µs for LOD (estimated from the model), so its point is above the line.
+  \item \textbf{ES costs $\costES\,\%$ more than B}: the second source and sink pass of the symmetric step.
+  \item \textbf{The diffusion steps are $\shareA\,\%$ of the time at $\Delta t=0.01$}, and $\shareB\,\%$ at $\Delta t=0.025$ (model).
+\end{itemize}
+\textbf{Conclusion:} beyond $\Delta t=0.025$, the fixed part takes most of the time. On this configuration, a better solver cannot give much more than $\spB\times$.
+\end{analyse}
+
+\begin{mesure}{wall time per gym step, \nSeeds{} episodes per arm, \code{report\_data.py}, 12 Dec.\ 2026}
+Measured: wall time from reset to the end of each episode, divided by its number of steps; one thread per episode; six episodes in parallel, one per physical P-core (CPUs 0, 2, \dots, 10, Intel i7-13800H). Medians: A $\msA$, B $\msB$, ES $\msES$, CN $\msCN$~ms. Paired ratios A/arm: B $\spB$, ES $\spES$, CN $\spCN$. Estimated (model, two points): $c=\costC$~µs, $R=\costR$~ms, CN-ADI step $\costCN$~µs, limit $\amdahl\times$.
+\end{mesure}
+
+%==========================================================================
+\section{B. How large is the numerical error, and what do \texorpdfstring{\texttt{exp\_strang}}{exp\_strang} and CN-ADI change?}
+\label{sec:B}
+
+The cost model gives what a larger $\Delta t$ saves in time, but not what it loses in accuracy. Two parts of a step create an error: the cell step and the diffusion step.
+
+\begin{defi}[label=def:cell]{Cell step: implicit and exponential}
+\textbf{Idea.} In a voxel, a cell pulls the concentration towards a target value at a fixed rate. The code advances this over a sub-step $h$, either with implicit Euler or exactly.
+
+\textbf{Objects.}
+\begin{itemize}[leftmargin=*]
+  \item $\rho$: concentration of one substrate in the voxel of the cell (substrate units).
+  \item $S$, $U$: secretion and uptake rates of the cell (1/min); constant during the sub-step.
+  \item $\rho^\ast$: saturation density of the secretion (substrate units).
+  \item $\nu=V_{\mathrm{cell}}/V_{\mathrm{voxel}}$: ratio of the cell volume to the voxel volume (no unit).
+  \item $k=\nu(S+U)$: relaxation rate (1/min); $a=\nu S\rho^\ast$: source (substrate units/min).
+  \item $h$: sub-step (min): $h=\Delta t$ in the default (Lie) step, $h=\Delta t/2$ in the symmetric step.
+\end{itemize}
+The equation $\mathrm{d}\rho/\mathrm{d}t=a-k\rho$ gives the two updates (implicit, then exact):
+\[
+\cadre{\rho\leftarrow\frac{\rho+h\,a}{1+h\,k}\qquad\qquad \rho\leftarrow\rho\,e^{-kh}+\frac{a}{k}\bigl(1-e^{-kh}\bigr)}
+\]
+\textbf{Example.} A macrophage under the rules secretes \code{pro} at $S=10$/min with $\nu=2$, so $k=20$/min. At $\Delta t=0.025$, $kh=0.5$: the implicit factor on $\rho$ is $1/1.5=0.667$, the exact factor is $e^{-0.5}=0.607$.
+\end{defi}
+The exact update removes the error of the cell step itself. The error that comes from coupling it with diffusion remains. The next definition describes this coupling and the two diffusion solvers.
+
+\begin{defi}[label=def:split]{Splitting and diffusion solvers}
+\textbf{Idea.} One time step applies the diffusion operator and the cell operator one after the other, in one of two orders.
+
+\textbf{Objects.}
+\begin{itemize}[leftmargin=*]
+  \item $\mathcal D(\Delta t)$: one diffusion and decay step of the whole field. \code{LOD}: implicit Euler in $x$, then in $y$. \code{cn\_adi}: Peaceman--Rachford, Crank--Nicolson in each direction for $\Delta t/2$, explicit in the other.
+  \item $\mathcal C(h)$: one cell step of Definition~\ref{def:cell} over all cells.
+  \item $\boldsymbol\rho^n$: the field at step $n$, all substrates and voxels.
+\end{itemize}
+\[
+\cadre{\text{Lie (default): }\boldsymbol\rho^{n+1}=\mathcal C(\Delta t)\,\mathcal D(\Delta t)\,\boldsymbol\rho^n\qquad
+\text{Strang: }\boldsymbol\rho^{n+1}=\mathcal C(\tfrac{\Delta t}2)\,\mathcal D(\Delta t)\,\mathcal C(\tfrac{\Delta t}2)\,\boldsymbol\rho^n}
+\]
+\textbf{Example.} \code{BIOFVM\_CELL\_STEP=exp\_strang} selects Strang with the exact cell step; \code{BIOFVM\_SOLVER=cn\_adi} selects CN-ADI. Without these variables, the code is the original Lie step with LOD.
+\end{defi}
+To compare these choices, we measure each error against a reference that is much more accurate than all of them.
+
+\begin{defi}[label=def:err]{Field error}
+\textbf{Idea.} The largest deviation from the reference, relative to the largest value of the reference, for the worst substrate.
+
+\textbf{Objects.}
+\begin{itemize}[leftmargin=*]
+  \item $\rho_s(x)$: concentration of substrate $s$ in voxel $x$ after $15$~min, for the scheme tested.
+  \item $\rho^{\mathrm{ref}}_s(x)$: the same with CN-ADI and \code{exp\_strang} at $\Delta t=0.0005$.
+  \item $e_s$: relative error of substrate $s$ (no unit); $e=\max_s e_s$.
+\end{itemize}
+\[
+\cadre{e_s=\frac{\max_x\bigl|\rho_s(x)-\rho^{\mathrm{ref}}_s(x)\bigr|}{\max_x\bigl|\rho^{\mathrm{ref}}_s(x)\bigr|},\qquad e=\max_s e_s}
+\]
+\textbf{Example.} Today's scheme (LOD, Lie, implicit, $\Delta t=0.01$) gives $e=\eLODa\,\%$: the \code{pro} field near a macrophage is wrong by about $1.5\,\%$ of the largest \code{pro} value.
+\end{defi}
+\lire{$e=0$ means the reference itself. Today's value, $\eLODa\,\%$, is the point of comparison: a scheme with $e$ at or below it is at least as accurate as today. The slope of $\log e$ against $\log\Delta t$ is the order $p$: dividing $\Delta t$ by $2$ divides $e$ by $2^p$.}
+
+The next proposition gives the order of each combination.
+
+\begin{prop}[label=prop:order]{Second order needs both changes together}
+(i) LOD with the Lie step is first order. (ii) Changing only the cell step (\code{exp\_strang}) keeps first order, because LOD is first order. (iii) Changing only the solver (CN-ADI) keeps first order, because the Lie step is first order. (iv) CN-ADI with \code{exp\_strang} is second order. Consequence: each change alone divides the error by a constant factor. Only the two together change the slope, and so the $\Delta t$ that gives today's error.
+\end{prop}
+\begin{demo}[prop:order]{the orders}
+\textbf{Idea of the proof.} The order of a composition is the smallest order of its parts.
+
+\hyp{smooth fields; $S$, $U$ and $\rho^\ast$ constant during a step; no Dirichlet value (see the end).}
+(1) Implicit Euler and LOD have a local error $O(\Delta t^2)$, so global $O(\Delta t)$ \citep{yanenko1971}.
+(2) Lie splitting of two operators that do not commute has a local error $\tfrac{\Delta t^2}{2}[\mathcal D,\mathcal C]$, so global $O(\Delta t)$; the symmetric form cancels this term and gives $O(\Delta t^2)$ \citep{strang1968}.
+(3) Peaceman--Rachford is second order \citep{peaceman1955}; the exact cell step has no error of its own.
+(4) So (i) has order $1$ by (1); (ii) has order $1$ by (1); (iii) has order $1$ by (2); (iv) has order $2$ by (2) and (3).
+
+\textbf{Where it stops holding.} A Dirichlet value switched on at $t=0$ on a zero field is non-smooth data: Crank--Nicolson then loses order near the wall \citep{rannacher1984}. \hfill$\square$
+\end{demo}
+\piege{``$e$ is the error of the episodes.'' No: $e$ is measured after $15$~min, with cells that do not move. It says which scheme is closer to the exact field. It does not say whether an episode changes; Section~\ref{sec:E} tests that.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_accuracy}
+\caption{Field error $e$ against $\Delta t$, after $15$~min, on the test harness (static cells at the rates of the configuration). (a)~Without wall: worst substrate. (b)~With the \code{drug\_1} wall of the influx configuration ($D=\Ddrug$~µm$^2$/min, value $1$ on $x_{\min}$): \code{drug\_1} only. In (b), \code{drug\_1} has no cell source, so the cell step does not change it: the two LOD curves are one, and the two CN-ADI curves are one. Dotted: today's error. Dashed: slopes $1$ and $2$.}
+\label{fig:accuracy}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Only CN-ADI with \code{exp\_strang} is second order}: measured order $\ordCN$ between $\Delta t=0.01$ and $0.05$, against $\ordLOD$ (LOD), $\ordLODES$ (LOD + \code{exp\_strang}) and $\ordCNimp$ (CN-ADI + implicit).
+  \item \textbf{It reaches today's error at $\Delta t=\dtEqCN$}: $e=\eCNc\,\%$ at $\Delta t=0.05$, against $\eLODa\,\%$ today. LOD + \code{exp\_strang} reaches it at $\Delta t=\dtEqLODES$ only.
+  \item \textbf{With the wall, the order of CN-ADI drops to $\ordWallCN$} (panel b), as expected for non-smooth data, but its error stays below today's up to $\Delta t=0.05$: $\wCNc\,\%$ against $\wLODa\,\%$.
+  \item \textbf{No negative concentration}: the smallest \code{drug\_1} value with the wall is $\wMinCN$ for CN-ADI.
+\end{itemize}
+\textbf{Conclusion:} on accuracy alone, CN-ADI with \code{exp\_strang} could run at $\Delta t\approx0.05$--$0.06$. At $\Delta t=0.025$, \code{exp\_strang} divides $e$ by two ($\eLODESb$ against $\eLODb\,\%$).
+\end{analyse}
+
+\begin{mesure}{field error, 1 run per point, \code{test\_cell\_step.cpp}, 12 Dec.\ 2026}
+Measured: $63\times63$ grid, $\Delta x=1$~µm, $15$~min, 104 static cells (64 tumour, 8 T cells, 32 macrophages at the rule maxima $S=10$/min). One thread. The run is deterministic, so one run per point is enough. Without wall, $e$ at $\Delta t=0.01$, $0.025$, $0.05$, $0.1$: LOD $\eLODa$, $\eLODb$, $\eLODc$, $\eLODd\,\%$; CN-ADI + \code{exp\_strang} $\eCNa$, $\eCNb$, $\eCNc$, $\eCNd\,\%$. Estimated: $\Delta t$ of equal error, by log-log interpolation.
+\end{mesure}
+
+%==========================================================================
+\section{C. Is CN-ADI stable with the Dirichlet wall of the influx configuration?}
+\label{sec:C}
+
+Section~\ref{sec:B} measured accuracy over $15$~min. In the influx configuration, \code{drug\_1} diffuses fast, and a value is imposed on the wall during whole episodes. Then stability matters more than accuracy.
+
+\begin{defi}[label=def:r]{Mesh number $r$}
+\textbf{Idea.} How far a substrate diffuses in one time step, counted in voxels squared.
+
+\textbf{Objects.}
+\begin{itemize}[leftmargin=*]
+  \item $D$: diffusion coefficient of the substrate (µm$^2$/min); \code{drug\_1} has $D=\Ddrug$ in the influx configuration.
+  \item $\Delta x$: voxel size (µm); $1$ here.
+  \item $r$: mesh number (no unit); it does not depend on the cells.
+\end{itemize}
+\[
+\cadre{r=\frac{D\,\Delta t}{\Delta x^2}}
+\]
+\textbf{Example.} \code{drug\_1} at $\Delta t=0.05$: $r=\Ddrug\times0.05/1=\rFive$.
+\end{defi}
+\lire{If $r$ is small, one step changes the field little. An explicit scheme needs $r\le1/4$ in 2D. An implicit scheme has no such limit when there is no Dirichlet value. The largest $\Delta t$ that PhysiGym can use is $0.1$~min (the mechanics step), so $r\le3$ for \code{drug\_1}.}
+
+CN-ADI is implicit too, but it is free of any limit on $r$ only when there is no wall.
+
+\begin{prop}[label=prop:stab]{CN-ADI is stable without wall, but does not damp fast modes}
+(i) Without Dirichlet value, every Fourier mode is multiplied at each step by a factor $g$ with $|g|\le1$, for all $r$. (ii) $|g|\to1$ for fast modes when $r\to\infty$: they are not damped (the scheme is not L-stable). (iii) With the wall value imposed between the two half steps, no such bound holds; the limit is measured (Figure~\ref{fig:stab}). Consequence: the usual claim that CN-ADI is ``unconditionally stable'' does not hold in the influx configuration.
+\end{prop}
+\begin{demo}[prop:stab]{the factor $g$}
+\textbf{Idea of the proof.} Each half step multiplies a Fourier mode by a ratio of the form $(1-z)/(1+z)$ with $z\ge0$.
+
+\hyp{periodic or homogeneous boundary, so that Fourier modes are eigenvectors of the discrete Laplacians $\delta_x^2$, $\delta_y^2$ and these commute; no decay (decay only adds damping).}
+(1) The two half steps are $(I-\tfrac r2\delta_x^2)\boldsymbol\rho^\ast=(I+\tfrac r2\delta_y^2)\boldsymbol\rho^n$ and $(I-\tfrac r2\delta_y^2)\boldsymbol\rho^{n+1}=(I+\tfrac r2\delta_x^2)\boldsymbol\rho^\ast$ \citep{peaceman1955}.
+(2) On a mode of wave numbers $(\theta_x,\theta_y)$, $\delta_x^2$ acts as $-\sigma_x$ with $\sigma_x=4\sin^2(\theta_x/2)\in[0,4]$; the same for $y$.
+(3) So $g=\dfrac{(1-\tfrac r2\sigma_x)(1-\tfrac r2\sigma_y)}{(1+\tfrac r2\sigma_x)(1+\tfrac r2\sigma_y)}$. Each factor has modulus at most $1$, which gives (i).
+(4) If $\sigma_x,\sigma_y>0$ and $r\to\infty$, each factor tends to $-1$, so $|g|\to1$: (ii).
+
+\textbf{Where it stops holding.} Imposing a Dirichlet value on $\boldsymbol\rho^\ast$ changes the intermediate field; step (1) is no longer a product of commuting operators, and (3) no longer applies. Hence (iii) is a measurement, not a proof. \hfill$\square$
+\end{demo}
+\piege{``CN-ADI is unconditionally stable, so any $\Delta t$ is safe.'' This is true only without a wall. With the wall, the field diverges above $r\approx\rStable$. For this reason, the code tests $r$ before it uses CN-ADI.}
+
+The guard is \code{CN\_ADI\_MAX\_R} $=\guardR$, in \code{BioFVM\_diffusion\_cn\_adi.cpp}. If any substrate has $r>\guardR$, the solver writes one warning and uses LOD for this $\Delta t$. For \code{drug\_1}, this happens above $\Delta t=\guardDt$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_stability}
+\caption{Largest $|\rho_{\mathrm{drug\_1}}|$ after $1440$~min with the wall always on, CN-ADI with \code{exp\_strang}, guard disabled, against $r$. Wall value $1$: a stable run stays near $1$. Crosses: divergent runs. Shaded: interval between the last stable and the first divergent run. Green: the guard.}
+\label{fig:stab}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Stable up to $r=\rStable$} ($\Delta t=\dtStable$): largest value $\ampStableMax$, slightly above the wall value $1$.
+  \item \textbf{Divergent from $r=\rUnstable$} ($\Delta t=\dtUnstable$): values of order $\ampUnstable$.
+  \item \textbf{The guard at $r=\guardR$ is below the measured limit.} At $\Delta t=0.05$, $r$ is $\marginGuard$ times below the guard and $\marginUnstable$ times below the limit.
+\end{itemize}
+\textbf{Conclusion:} for PhysiGym ($\Delta t\le0.1$, so $r\le3$), CN-ADI stays stable. The guard protects other configurations.
+\end{analyse}
+
+\begin{mesure}{stability, 1 run per $r$, \code{report\_data.py}, 12 Dec.\ 2026}
+Measured: harness of Section~\ref{sec:B}, wall value $1$ on $x_{\min}$ for the whole run, $1440$~min, a build without the guard. Wall switched off at $7.5$~min with $\Delta t\le0.2$: smallest value $\minOffCN$ (no negative value). Not measured: other grids, 3D.
+\end{mesure}
+
+%==========================================================================
+\section{D. Why did the first CN-ADI episodes differ?}
+\label{sec:D}
+
+The first PhysiGym runs with CN-ADI gave episodes $\bugSteps$ steps shorter than LOD ($\bugEpisodes$ episodes): the tumour escaped earlier. Section~\ref{sec:B} gives no reason for this. The cause was a bug in the gradient, not the solver.
+
+\begin{defi}[label=def:grad]{Gradient of a substrate and its strides}
+\textbf{Idea.} The gradient in a voxel is the difference between its two neighbours, divided by twice the voxel size. The code finds the neighbours by adding a fixed offset (the stride) to the index.
+
+\textbf{Objects.}
+\begin{itemize}[leftmargin=*]
+  \item $i$: index of a voxel in the field array; voxel $(x,y)$ has $i=x+y\,n_x$.
+  \item $n_x$: number of voxels in $x$; $63$ here.
+  \item $j_x=1$, $j_y=n_x$: strides in $x$ and $y$ (index units). They depend only on the mesh.
+  \item $\rho[i]$: concentration of one substrate in voxel $i$.
+\end{itemize}
+\[
+\cadre{\partial_x\rho\,[i]\approx\frac{\rho[i+j_x]-\rho[i-j_x]}{2\Delta x},\qquad \partial_y\rho\,[i]\approx\frac{\rho[i+j_y]-\rho[i-j_y]}{2\Delta x}}
+\]
+\textbf{Example.} Voxel $(10,20)$ has $i=10+20\times63=1270$; its $y$ neighbours are $1270\pm63$.
+\end{defi}
+The code read $j_x$ and $j_y$ from the members \code{thomas\_i\_jump} and \code{thomas\_j\_jump}.
+
+\begin{prop}[label=prop:bug]{With any solver other than LOD, the gradients were zero}
+(i) Only the setup of the LOD solvers assigned \code{thomas\_*\_jump}; with CN-ADI or the spectral solver they stayed $0$, so every gradient was $0$ and chemotaxis was off. (ii) The fix takes the strides from the mesh; LOD results do not change. Consequence: every earlier CN-ADI or spectral run with moving cells was wrong. LOD results remain valid.
+\end{prop}
+\begin{demo}[prop:bug]{zero gradient, and LOD unchanged}
+\textbf{Idea of the proof.} A zero stride compares a voxel with itself.
+
+\hyp{none for (i): direct reading of the code (\code{BioFVM\_microenvironment.cpp}, gradient functions).}
+(1) With $j_x=0$: $\rho[i+0]-\rho[i-0]=0$ for every $i$; the same for $y$.
+(2) The LOD setup sets \code{thomas\_i\_jump} $=1$ and \code{thomas\_j\_jump} $=n_x$: the same values the fix computes from the mesh. The arithmetic is the same, so LOD results are the same bit for bit (verified, see the box below).
+
+\textbf{Where it stops holding.} (2) assumes a regular mesh; in 3D the third stride is $n_x n_y$, also taken from the mesh. \hfill$\square$
+\end{demo}
+\piege{``CN-ADI changes the biology: tumours escape earlier.'' The early escape came from the zero gradients. The test that showed it: the cells moved away from the reference by $\driftBug$~µm per minute, whatever $\Delta t$. A time-step error cannot do this, because it becomes smaller when $\Delta t$ becomes smaller.}
+
+\begin{mesure}{effect of the fix, classic project and PhysiGym, session log and \code{report\_data.py}, 12 Dec.\ 2026}
+Measured, distance of the cells to a LOD reference at $\Delta t=0.001$ after $3$~min (µm): LOD $\Delta t=0.01$: $\driftLODa$; CN-ADI $\Delta t=0.01$: $\driftCNa$; LOD $\Delta t=0.05$: $\driftLODb$; CN-ADI $\Delta t=0.05$: $\driftCNb$. LOD before and after the fix: $\nMatFix/\nMatFix$ output files identical (moving cells, $60$~min). Default mode of the cell-step change: $\nMatMoving/\nMatMoving$ (moving cells) and $\nMatStatic/\nMatStatic$ (static) files identical; PhysiGym: $\nIdentical/\nSeeds$ episodes identical (observations and rewards).
+\end{mesure}
+
+%==========================================================================
+\section{E. Do the episodes change?}
+\label{sec:E}
+
+Sections~\ref{sec:B} to~\ref{sec:D} show that the field changes with $\Delta t$ and with the scheme. For PhysiGym, the question is whether the episodes change.
+
+\begin{defi}[label=def:equiv]{Arms, metrics and standardized difference}
+\textbf{Idea.} Each setting (``arm'') runs the same seeds and the same random actions. For each metric, we compute the difference between the mean of an arm and the mean of today's setting, and express it in standard deviations between seeds.
+
+\textbf{Objects.}
+\begin{itemize}[leftmargin=*]
+  \item Arms: A (today, LOD, $\Delta t=0.01$), B (LOD, $\Delta t=0.025$), ES (LOD + \code{exp\_strang}, $\Delta t=0.025$), CN (CN-ADI + \code{exp\_strang}, $\Delta t=0.05$).
+  \item Seeds $1001$--$1300$: initial cells, simulator seed and policy seed; the policy draws uniform actions, each repeated $6$ steps.
+  \item $L$: episode length (gym steps), capped at $479$ (see the trap below). $G$: return over the first $479$ steps.
+  \item $K=\Kprefix$: the shortest episode of all arms. $N_{\mathrm{tum}}(K)$: tumour count at step $K$; $\bar N_{\mathrm{tum}}$, $\bar N_{\mathrm{M1}}$, $\bar N_{\mathrm{M2}}$: mean counts over the first $K$ steps; $\bar f_{\mathrm{M2}}$: mean fraction of M2 among macrophages.
+  \item $m_A$, $m_X$: means over the \nSeeds{} seeds of a metric in A and in arm $X$; $s_A$, $s_X$: their standard deviations.
+  \item $[\ell,u]$: 95\,\% Welch confidence interval of $m_X-m_A$ \citep{welch1947}.
+\end{itemize}
+\[
+\cadre{d\in\left[\frac{\ell}{s_p},\frac{u}{s_p}\right],\qquad s_p=\sqrt{\frac{s_A^2+s_X^2}{2}}}
+\]
+\textbf{Example.} $L$ in arm B: $m_A=\mLA$, $m_B=\mLB$ steps, $[\ell,u]=[\loLB,\hiLB]$ steps.
+\end{defi}
+\lire{$d=0$ means no difference. $d=0.25$ means a quarter of the spread between seeds. If the whole interval lies inside $[-0.25,0.25]$, any effect larger than that is excluded. We chose the margin $0.25$ after the runs. The intervals are given in full, so a reader can apply another margin.}
+
+\begin{prop}[label=prop:equiv]{The three arms are equivalent to today within $\dMax$ standard deviations}
+(i) For the $7$ metrics and the $3$ arms, every interval of $d$ lies in $[-\dMax,\dMax]$. (ii) No Welch or Mann--Whitney test has $p<\pMinWM$. Consequence: on the training configuration, $\Delta t=0.025$ can replace $\Delta t=0.01$ without a measurable change of the episodes.
+\end{prop}
+\begin{demo}[prop:equiv]{a confidence interval inside a margin shows equivalence}
+\textbf{Idea of the proof.} Equivalence is the rejection of ``the effect is at least the margin'' on each side \citep{schuirmann1987}.
+
+\hyp{means approximately normal ($n=\nSeeds$ per arm); seeds independent.}
+(1) The two one-sided tests at level $\alpha$ reject $|m_X-m_A|\ge\delta$ if and only if the $(1-2\alpha)$ interval lies in $[-\delta,\delta]$.
+(2) A 95\,\% interval contains the 90\,\% interval, so if the 95\,\% interval lies inside the margin, equivalence holds at $\alpha=0.05$ (conservative).
+
+\textbf{Where it stops holding.} $L$ has a mass at its maximum; the normal approximation is then poor, so the Mann--Whitney and Kolmogorov--Smirnov tests are given beside it. The margin was not fixed before the runs. \hfill$\square$
+\end{demo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_equivalence}
+\caption{Standardized difference $d$ (95\,\% interval) of each arm against today (A), for each metric of Definition~\ref{def:equiv}, \nSeeds{} seeds per arm. Shaded: $[-0.25,0.25]$.}
+\label{fig:equiv}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Every interval contains $0$}, and the largest bound is $\dMax$ in absolute value.
+  \item \textbf{B}: $L$ $\mLB$ against $\mLA$ ($p=\pLB$); $G$ $\mGB$ against $\mGA$ ($p=\pGB$).
+  \item \textbf{ES}: $L$ $\mLES$ ($p=\pLES$); $G$ $\mGES$ ($p=\pGES$).
+  \item \textbf{CN}: $L$ $\mLCN$ ($p=\pLCN$); $G$ $\mGCN$ ($p=\pGCN$); its interval on $L$ is the most shifted, $[\loLCN,\hiLCN]$ steps.
+\end{itemize}
+\textbf{Conclusion:} on these $7$ metrics, no arm differs from today by more than a quarter of a standard deviation.
+\end{analyse}
+
+One result looked like a difference: the raw lengths of CN differ from A (Kolmogorov--Smirnov $p\approx\pKSrawCN$).
+
+\piege{``CN episodes are shorter.'' The difference exists only at the time limit. The $\nTruncCN$ CN episodes that reach it stop at $479$ steps; the others stop at $480$ (Figure~\ref{fig:length}b). This results from the stop condition of the time loop, not from the cells; Section~F.4 gives the cause. With $L$ capped at $479$, $p=\pLCN$. Check: compare the distributions below $479$.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_length}
+\caption{Episode length $L$. (a)~Empirical distribution function of the raw lengths of the four arms (colours of Figure~\ref{fig:speed}). (b)~Number of episodes that end at $479$ and at $480$ steps.}
+\label{fig:length}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Below $479$ steps, the four curves overlap} (panel a).
+  \item \textbf{No CN episode ends at $480$}: $\nAtSeventyNineCN$ end at $479$, against $\nAtEightyA$ at $480$ in A (panel b).
+  \item \textbf{The number of episodes that reach the limit is close}: $\nTruncA$ (A) against $\nTruncCN$ (CN), Fisher $p=\pFisherTrunc$.
+\end{itemize}
+\textbf{Conclusion:} the raw lengths differ by one step at the limit, which does not change the comparison.
+\end{analyse}
+
+\begin{mesure}{episodes, \nSeeds{} seeds $\times$ 4 arms, \code{exploration/dt\_seeds/launch.py}, 11--12 Dec.\ 2026}
+Measured: training configuration, \code{scalars\_macrophages} observation, random seeded policy, $7200$~min at most ($480$ steps). A and B: extension at HEAD; ES: extension with the cell-step change; CN: extension with the gradient fix. Its default arm at $\Delta t=0.025$ reproduces B on $\nIdentical/\nSeeds$ seeds. Kolmogorov--Smirnov on $G$ for CN: $p=\pKSGcn$, one of $\nTests$ tests, so not taken as a difference.
+\end{mesure}
+
+%==========================================================================
+\section{F. Update: where does the fixed part go, and how far can \texorpdfstring{$\Delta t$}{dt} grow?}
+\label{sec:F}
+
+Section~\ref{sec:A} showed that beyond $\Delta t=0.025$ the fixed part $R$ takes most of the time. This section was added on 12 December. It measures what $R$ is made of, and reduces it. It tests $\Delta t=0.05$ and $0.1$ with LOD and \code{exp\_strang}. It explains why some episodes stop at $479$ steps (Section~\ref{sec:E}). Finally, it repeats the speed benchmarks of the thesis appendix with the new build.
+
+\subsection*{F.1 What is the fixed part made of?}
+
+\begin{defi}[label=def:profile]{Profile of a gym step}
+\textbf{Idea.} We put timers around each part of the C++ step, and obtain the wall time of each part per gym step.
+
+\textbf{Objects.}
+\begin{itemize}[leftmargin=*]
+  \item diffusion: the BioFVM solver and the source and sink pass, $n=\nB$ times per gym step at $\Delta t=0.025$;
+  \item velocity: the mechanics forces between cells, every $0.1$~min;
+  \item cell--cell: \code{standard\_cell\_cell\_interactions} (phagocytosis, attack, fusion), every $0.1$~min;
+  \item secretion, python (observation, reward and the bridge), rest (phenotype, positions, gradients).
+\end{itemize}
+\textbf{Example.} An episode has $\nCellsReset$ cells at reset and about $\nCellsMean$ on average. With a mechanics voxel of $30$~µm, the grid has $3\times3$ voxels.
+\end{defi}
+
+\begin{prop}[label=prop:profile]{Two thirds of $R$ are two mechanics loops, and the cell--cell loop is mostly random draws}
+At $\Delta t=0.025$, a gym step costs $\profTotal$~ms: diffusion $\profDiffusion$, velocity $\profVelocity$, cell--cell $\profCellcell$, python $\profPython$, secretion $\profSecretion$, rest $\profRest$~ms. In the cell--cell loop, each neighbour draws up to four random numbers, even when the probability is $0$. In this configuration, every phagocytosis rate is $0$. Consequence: we can reduce the fixed part without changing the solver.
+\end{prop}
+\begin{demo}[prop:profile]{timers, and the cost of one draw}
+\textbf{Idea of the proof.} Measure each part, then measure one random draw alone.
+
+\hyp{the timers do not change the code that they measure (they add two clock reads per call).}
+(1) Timed build, seeds $0$--$2$, one P-core: the six parts above add up to $\profTotal$~ms, against the gym step measured without timers.
+(2) \code{UniformRandom()} costs $\rngOld$~ns per draw: a \code{thread\_local} generator and a \code{thread\_local} distribution in a shared library, so each call reads thread-local storage twice through \code{\_\_tls\_get\_addr}.
+(3) With the draws removed when the probability is $0$, the cell--cell loop goes from $\cciOld$ to $\cciSkip$~ns per cell and per call.
+
+\textbf{Where it stops holding.} With many more cells, the pair tests and the memory accesses would weigh more than the draws. \hfill$\square$
+\end{demo}
+
+\subsection*{F.2 Three changes}
+
+\begin{defi}[label=def:changes]{The faster draw, and two options}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Faster \code{UniformRandom()}, by default.} One \code{static thread\_local} generator and the formula of libstdc++ written out: $u=\min\!\big(g\cdot2^{-64},\ 1^-\big)$, where $g$ is the 64-bit output of \code{mt19937\_64} and $1^-$ the largest double below $1$. Cost $\rngNew$~ns per draw.
+  \item \textbf{\code{PHYSICELL\_SKIP\_ZERO\_DRAWS=1}, option.} No draw when the probability is $\le0$ (six draws of the cell--cell loop).
+  \item \textbf{\code{PHYSICELL\_MECH\_VOXEL=5}, option.} Mechanics voxel of $5$~µm instead of $30$~µm.
+\end{itemize}
+\textbf{Example.} Velocity loop, ns per cell and per call: $30$~µm $\voxThirty$, $15$~µm $\voxFifteen$, $10$~µm $\voxTen$, $5$~µm $\voxFive$, $3.5$~µm $\voxThreeHalf$.
+\end{defi}
+\lire{The first change gives exactly the same bits. The two options give the same probability law but a different random stream, so they need a seed study (F.3).}
+
+\piege{``A smaller mechanics voxel is always faster.'' The neighbour search looks only at the $3\times3$ voxels around a cell. So the voxel must stay larger than the largest interaction distance, about $\maxInteraction$~µm here. Below $5$~µm the gain also stops: $3.5$~µm is slower. Check: the voxel must be at least twice the largest radius times \code{relative\_maximum\_adhesion\_distance}.}
+
+\begin{mesure}{faster draw, bit for bit}
+Measured: $\rngDraws$ draws of the old and new \code{UniformRandom()} with the same seed, $0$ bits different (GCC 11, libstdc++; libc++ uses another formula). The default extension reproduces the report's episodes at $\Delta t=0.01$ and $0.025$: same length and same return to the last digit on $\updIdent/\updIdentN$ episodes.
+\end{mesure}
+
+\subsection*{F.3 Can \texorpdfstring{$\Delta t$}{dt} go to $0.05$ or $0.1$?}
+
+Five arms run on the seeds $1001$--$1300$: A and B as in Section~\ref{sec:E}; SV, which is B with both options; ES5 and ES10, which are LOD with \code{exp\_strang} at $\Delta t=0.05$ and $0.1$. The metrics are those of Definition~\ref{def:equiv}, with two changes: $K=\updK$, and the length $L_{\min}$ is in simulated minutes, capped at $7200$ (F.4 explains why).
+
+\begin{prop}[label=prop:upd]{SV, ES5 and ES10 are equivalent to today within $\updDMax$ standard deviations}
+(i) For the $7$ metrics and the $3$ arms, every interval of $d$ against A lies in $[-\updDMax,\updDMax]$; SV against B lies in $[-\updDMaxSVB,\updDMaxSVB]$. (ii) No Welch or Mann--Whitney test has $p<\updPMin$, and no Kolmogorov--Smirnov test has $p<\updPKSMin$. Consequence: $\Delta t=0.1$ with \code{exp\_strang} does not change the episodes measurably, and it is $\updSpESt\times$ faster than today.
+\end{prop}
+\begin{demo}[prop:upd]{same test as Proposition~\ref{prop:equiv}}
+\textbf{Idea of the proof.} A confidence interval inside the margin rejects an effect larger than the margin \citep{schuirmann1987}.
+
+\hyp{as in Proposition~\ref{prop:equiv}; the length is compared in minutes, not in steps.}
+(1) Figure~\ref{fig:updequiv} gives the $21$ intervals; the largest bound is $\updDMax$.
+(2) $L_{\min}$: A $\updLA$, SV $\updLSV$, ES5 $\updLESf$, ES10 $\updLESt$~min; ES10 interval $[\updLloESt,\updLhiESt]$.
+
+\textbf{Where it stops holding.} The training configuration only; the margin $0.25$ was chosen after the first study. \hfill$\square$
+\end{demo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_upd_equivalence}
+\caption{Standardized difference $d$ (95\,\% interval) of SV, ES5 and ES10 against A, \nSeeds{} seeds per arm. $L_{\min}$: episode length in simulated minutes, capped at $7200$; $G_K$: return over the first $K=\updK$ steps. Shaded: $[-0.25,0.25]$.}
+\label{fig:updequiv}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_upd_speed}
+\caption{(a)~Wall time per gym step of the five arms, \nSeeds{} episodes each (whiskers: 1.5 interquartile range). (b)~Profile of one gym step at $\Delta t=0.025$ before the changes (Definition~\ref{def:profile}).}
+\label{fig:updspeed}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{ES10 is $\updSpESt\times$ faster than A} (paired median; interquartile range $\updSpLoESt$--$\updSpHiESt$), ES5 $\updSpESf\times$, SV $\updSpSV\times$, B $\updSpB\times$.
+  \item \textbf{The two options save $\updSpSVvsB\times$ at $\Delta t=0.025$}: $\updMsB\to\updMsSV$~ms. The fixed part goes from $R=\updR$ to about $\updRSV$~ms (model of Definition~\ref{def:cost}, estimated).
+  \item \textbf{ES10 gains only $\updSpTenVsFive\times$ over ES5}: the model predicts $\updPredTen$~ms at $\Delta t=0.1$, close to the $\updMsESt$~ms measured; $R$ dominates again.
+\end{itemize}
+\textbf{Conclusion:} once the fixed part is reduced, the next gains are the two options (on the fixed part) and $\Delta t$ up to $0.1$. Beyond $0.1$, $R$ limits the gain.
+\end{analyse}
+
+\begin{mesure}{five arms, \nSeeds{} seeds each, \code{launch.py}, 12 Dec.\ 2026}
+Measured: default extension with the faster draw; five episodes in parallel on the six P-cores, which is slower than the first study (A $\updMsA$~ms here). Medians: A $\updMsA$, B $\updMsB$, SV $\updMsSV$, ES5 $\updMsESf$, ES10 $\updMsESt$~ms. The ratios are paired by seed, so the load cancels in part.
+\end{mesure}
+
+\subsection*{F.4 Why do the episodes stop at $479$ or $477$ steps?}
+
+\begin{prop}[label=prop:extra]{Each gym step lasts $\Delta t_{\mathrm{gym}}+\Delta t$}
+Every call of \code{physicell\_step} runs $n+1$ diffusion steps, so a gym step lasts $15.01$~min at $\Delta t=0.01$, $15.05$ at $0.05$ and $15.1$ at $0.1$. An episode cut by the time limit ($7200$~min) therefore has $480$, $479$ or $477$ steps. Consequence: the number of steps at the limit depends on $\Delta t$, so lengths must be compared in minutes.
+\end{prop}
+\begin{demo}[prop:extra]{the countdown is reset at each call}
+\textbf{Idea of the proof.} Count the iterations of the loop of \code{custom\_modules/extending/physicellmodule.cpp}.
+
+(1) Each call sets \code{custom\_countdown = dt\_gym} (line 263).
+(2) The test \code{custom\_countdown < 0.5*diffusion\_dt} (line 344) runs before the decrement (line 408). At iteration $k$ the countdown is $15-k\,\Delta t$, so the test passes first at $k=n$: $n+1$ iterations.
+(3) Measured: the simulated time at the first three steps is $15$, $30.1$, $45.2$ at $\Delta t=0.1$ and $15$, $30.01$, $45.02$ at $\Delta t=0.01$.
+(4) $\lfloor 7200/15.1\rfloor+1=477$; the raw lengths of A and ES10 differ (Kolmogorov--Smirnov $p\updKSrawESt$), the lengths in minutes do not ($p=\updKSminESt$).
+
+\textbf{Where it stops holding.} The time of the observation is read before the last of the $n+1$ steps, so the first observation shows $15$~min; the shift appears from the second step on. \hfill$\square$
+\end{demo}
+\piege{``Correct the loop, it is a bug.'' The correction would also change every episode at $\Delta t=0.01$, by $0.07\,\%$ per step, and the build used for the thesis has the same loop. Check: decide it with the next seed study, not inside this one.}
+
+\subsection*{F.5 Speed against the original PhysiCell, as in the thesis appendix}
+
+\input{update_bench_en}
+
+%==========================================================================
+\input{dtcheck_en}
+
+%==========================================================================
+\section{Conclusion}
+\label{sec:concl}
+
+On the training configuration, $\Delta t=0.025$ gives the same episodes as today and divides the time per gym step by $\spB$. The more accurate schemes also give the same episodes, but they add little speed: beyond $\Delta t=0.025$, the fixed part of the gym step takes most of the time. We found and fixed a bug that turned off chemotaxis with every solver except LOD. The update of 12 December (Section~\ref{sec:F}) goes further: $\Delta t=0.1$ with \code{exp\_strang} also gives the same episodes, and is $\updSpESt\times$ faster than today.
+
+\begin{retenir}{The ten points to remember}
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=1.6em,itemsep=4pt]
+  \item \textbf{With LOD, a larger $\Delta t$ can cost accuracy, but never safety.} Implicit steps stay positive and bounded for every $\Delta t$. Splitting shifts the steady state by $O(\Delta t)$, and only near the cells.
+  \item \textbf{$\Delta t=0.025$ is $\spB\times$ faster.} Median paired ratio over \nSeeds{} episodes, $\msA\to\msB$~ms per gym step.
+  \item \textbf{The gain from $\Delta t$ alone is at most $\amdahl\times$.} The fixed part $R=\costR$~ms remains (estimated).
+  \item \textbf{Only CN-ADI with \code{exp\_strang} is second order.} Measured order $\ordCN$; each change alone stays near $1$.
+  \item \textbf{It matches today's accuracy at $\Delta t=\dtEqCN$.} On the harness; LOD + \code{exp\_strang} at $\dtEqLODES$.
+  \item \textbf{CN-ADI diverges with a wall above $r\approx\rStable$.} A guard at $r=\guardR$ falls back to LOD; PhysiGym needs $r\le3$.
+  \item \textbf{With non-LOD solvers, the gradients were zero.} Fixed; LOD unchanged bit for bit ($\nMatFix/\nMatFix$ files).
+  \item \textbf{The episodes do not change.} For three arms and $7$ metrics, every interval of $d$ lies within $\pm\dMax$.
+  \item \textbf{CN-ADI at $\Delta t=0.05$ gains only $\gainCNvsB\,\%$ over $\Delta t=0.025$.} $\spCN\times$ against $\spB\times$.
+  \item \textbf{At the time limit, its episodes stop at $479$ steps instead of $480$.} This is an effect of the stop condition ($\nAtSeventyNineCN/\nTruncCN$ episodes), not of the cells (Section~F.4).
+\end{enumerate}
+\end{retenir}
+
+\begin{retenir}{Update of 12 December: six points}
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=1.6em,itemsep=4pt]
+  \item \textbf{Two mechanics loops make two thirds of the fixed part.} Velocity $\profVelocity$ and cell--cell $\profCellcell$ of $\profTotal$~ms at $\Delta t=0.025$ (measured).
+  \item \textbf{The random draw is faster and gives the same bits.} $\rngOld\to\rngNew$~ns per draw; $\updIdent/\updIdentN$ episodes identical.
+  \item \textbf{$\Delta t=0.1$ with \code{exp\_strang} is equivalent and $\updSpESt\times$ faster than today.} Every interval of $d$ within $\pm\updDMax$, three arms.
+  \item \textbf{The two options give $\updSpSVvsB\times$ more at $\Delta t=0.025$, with equivalent episodes.} \code{PHYSICELL\_SKIP\_ZERO\_DRAWS=1}, \code{PHYSICELL\_MECH\_VOXEL=5}.
+  \item \textbf{A gym step lasts $15+\Delta t$~min.} This is why episodes stop at $479$ or $477$ steps at the time limit.
+  \item \textbf{Against the original PhysiCell: $\ldOGainOne\times$ on our model, $\pjGNewOne\times$ on the sample projects.} One thread; $\ldOGainTwelve\times$ with twelve environments on both sides.
+\end{enumerate}
+\end{retenir}
+
+\begin{retenir}{Section G: four points}
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=1.6em,itemsep=4pt]
+  \item \textbf{A $\Delta t$ needs no seed study if its field error is at most that of PhysiCell's default setting.} The test uses static cells and a converged reference (steps 1--3, Definition~\ref{def:algo}). This claim holds for any model.
+  \item \textbf{For our model: CN-ADI up to $\Delta t=\dcBestCn$, \code{exp\_strang} up to $\dcBestEs$.} $\Delta t=0.1$ with \code{exp\_strang} has $e=\dcEse\,\%$, against $\dcThr\,\%$. It rests on the seed study (step 4), and holds for this model only.
+  \item \textbf{$\dcNGain$ of the $\dcN$ sample projects accept a larger $\Delta t$.} Measured speed-up $\dcGainGeoRun\times$ (geometric mean over these $\dcNRun$), up to $\dcGainMax\times$. The $\dcNNone$ others have $r=2.5$ at $\Delta t=0.01$, and no scheme helps.
+  \item \textbf{PhysiCell's default field is far from exact for fast substrates.} $e_0$ goes from $\dcEprojMin$ to $\dcEprojMax\,\%$ on the sample projects. The error sits in the voxels of the secreting cells.
+\end{enumerate}
+\end{retenir}
+
+\paragraph{Gains of 11 and 12 December.} Table~\ref{tab:gains} gathers the speed-ups of this report. In the upper part, each ratio compares two settings on the same seeds, within one study. The absolute times differ between the two days (today's setting: $\msA$~ms on 11 December, $\updMsA$~ms on 12 December with five episodes in parallel), so only the ratios can be compared. The lower part compares with the original PhysiCell. The rows marked ``estimated'' multiply two ratios; they were not run.
+
+\begin{table}[H]
+\centering\small
+\caption{Speed-ups of 11 and 12 December. ``Equivalent'': every interval of $d$ within $\pm0.25$ on $300$ paired seeds (Sections~\ref{sec:E} and~\ref{sec:F}); ``step 3'': accepted without a seed study (Section~\ref{sec:G}).}
+\label{tab:gains}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{2.0cm}r>{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule
+change & day & results & speed-up & justified by\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Our model, time per gym step, against today's setting (LOD, $\Delta t=0.01$), measured}}\\
+faster \code{UniformRandom} (default) & 12 Dec. & identical bits & $\ldNewVsOld\times$ & $\ldSteps$ steps identical\\
+LOD, $\Delta t=0.025$ & 11 Dec. & equivalent & $\spB$--$\updSpB\times$ & seed study\\
+LOD + \code{exp\_strang}, $\Delta t=0.025$ & 11 Dec. & equivalent & $\spES\times$ & seed study\\
+CN-ADI + \code{exp\_strang}, $\Delta t=0.05$ & 11 Dec. & equivalent & $\spCN\times$ & seed study and step 3\\
+LOD, $\Delta t=0.025$ + both options & 12 Dec. & equivalent & $\updSpSV\times$ & seed study\\
+LOD + \code{exp\_strang}, $\Delta t=0.05$ & 12 Dec. & equivalent & $\updSpESf\times$ & seed study only\\
+LOD + \code{exp\_strang}, $\Delta t=0.1$ & 12 Dec. & equivalent & $\updSpESt\times$ & seed study only, this model\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Against the original PhysiCell}}\\
+new build, our model, 1 env / 12 envs & 12 Dec. & identical rewards & $\ldOGainOne$ / $\ldOGainTwelve\times$ & measured\\
+new build + both options, our model, 1 env & 12 Dec. & equivalent & $\ldSGainOne\times$ & measured across two runs\\
+new build $\times$ CN-ADI, $\Delta t=0.05$ & -- & equivalent & $\approx8\times$ & estimated: $\ldOGainOne\times\spCN$\\
+new build $\times$ \code{exp\_strang}, $\Delta t=0.1$ & -- & equivalent & $\approx12\times$ & estimated: $\ldOGainOne\times\updSpESt$\\
+same + both options at $\Delta t=0.1$ & -- & not tested & $\approx16\times$ & cost model; options tested at $\Delta t=0.025$ only\\
+new build, $\pjN$ sample projects, 1 / 6 / 12 threads & 12 Dec. & same as thesis build & $\pjGNewOne$ / $\pjGNewSix$ / $\pjGNewTwelve\times$ & measured, geometric mean\\
+larger $\Delta t$, $\dcNRun$ sample projects & 12 Dec. & step 3 & $\dcGainGeoRun\times$ (max $\dcGainMax$) & measured, 1 thread; $\dcGainGeoAll\times$ over all $\pjN$\\
+\bottomrule
+\end{tabular}
+\end{table}
+\lire{The new build itself adds little ($\ldNewVsOld\times$ on our model, $\pjNewOldOne\times$ on the sample projects). The large factors come from the thesis build ($\ldOGainOne\times$) and from $\Delta t$. At $\Delta t=0.1$, the fixed part (mechanics, $\updRSV$--$\updR$~ms per gym step) takes most of the time, so $\Delta t=0.1$ gains only $\updSpTenVsFive\times$ over $\Delta t=0.05$. The next gains must come from the mechanics.}
+
+\paragraph{Limits.} The seed studies use the training configuration only. In the influx configuration (\code{drug\_1} with $D=\Ddrug$ and a wall), three seeds per arm on E-cores gave the returns $\influxRetA$ (A) and $\influxRetB$ (CN); three seeds are not enough to decide. All times come from one laptop; in Sections~\ref{sec:A} to~\ref{sec:E}, six episodes ran in parallel. The accuracy test uses static cells. We chose the margin $0.25$ after the runs. Step 3 tests one state (the worst case or one snapshot), with static cells.
+
+\paragraph{Next.}
+\begin{enumerate}[label=(\arabic*),nosep]
+  \item Run a seed study on the influx configuration: A against B (and CN), \nSeeds{} seeds.
+  \item Commit the gradient fix. It is needed whatever $\Delta t$.
+  \item Use $\Delta t=0.025$ for training, or $\Delta t=0.1$ with \code{exp\_strang}, which Section~\ref{sec:F} also found equivalent.
+  \item Decide, with a seed study, whether to correct the $n+1$ steps per gym step (Section~\ref{sec:F}).
+  \item Run steps 1--3 on several snapshots per project, and use CN-ADI at $\Delta t=\dcBestCn$ where step 3 accepts it.
+  \item If CN-ADI is kept, put the Dirichlet values inside the tridiagonal solves, to remove the instability.
+\end{enumerate}
+
+\bibliographystyle{plainnat}
+\bibliography{dt_solver}
+
+\appendix
+\section{Glossary}
+\begin{center}\small
+\begin{tabular}{@{}l p{9.2cm} l@{}}
+\toprule
+symbol & meaning & unit\\
+\midrule
+$\Delta t$ & diffusion time step & min\\
+$\Delta t_{\mathrm{gym}}$ & simulated time of one gym step ($15$) & min\\
+$n$ & diffusion steps per gym step, $\Delta t_{\mathrm{gym}}/\Delta t$ & --\\
+$c$, $R$ & wall time of one diffusion step; of the rest of a gym step & ms\\
+$T(n)$ & wall time of one gym step & ms\\
+$\rho$, $\rho^\ast$ & concentration; saturation density of secretion & substrate units\\
+$S$, $U$ & secretion and uptake rates of a cell & 1/min\\
+$\nu$ & cell volume over voxel volume & --\\
+$k$, $a$ & relaxation rate $\nu(S+U)$; source $\nu S\rho^\ast$ & 1/min; units/min\\
+$h$ & sub-step of the cell step ($\Delta t$ or $\Delta t/2$) & min\\
+$\mathcal D$, $\mathcal C$ & diffusion step; cell step & --\\
+$e_s$, $e$ & relative field error of substrate $s$; worst substrate & --\\
+$D$, $\Delta x$ & diffusion coefficient; voxel size & µm$^2$/min; µm\\
+$r$ & mesh number $D\Delta t/\Delta x^2$ & --\\
+$g$, $\sigma$ & amplification factor of a Fourier mode; symbol of $-\delta^2$ & --\\
+$j_x$, $j_y$, $n_x$ & index strides; voxels in $x$ & --\\
+$L$, $G$, $K$ & episode length (capped at $479$); return; common prefix ($\Kprefix$) & steps; --; steps\\
+$N_{\mathrm{tum}}$, $\bar N$, $\bar f_{\mathrm{M2}}$ & tumour count; mean counts; mean M2 fraction & cells; cells; --\\
+$d$, $s_p$ & standardized difference; pooled standard deviation & --; metric unit\\
+$W_q$, $E_q$ & volume of cell $q$; its net export & µm$^3$; units$\cdot$µm$^3$/min\\
+$c_1$, $c_2$ & LOD coefficients $D\Delta t/\Delta x^2$ and $\lambda\Delta t/2$ & --\\
+$\tau_D$, $\tau_{\mathrm{dom}}$, $\tau_\lambda$, $\tau_k$ & time scales: one voxel, whole domain, decay, cell relaxation & min\\
+$A$, $K$, $\mathbf a$ & diffusion--decay matrix; diagonal of cell rates; cell sources & 1/min; 1/min; units/min\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{State on 12 December 2026: code and files}
+\label{sec:etat}
+This appendix lists the files on 12 December, and will become out of date. The rest of the report does not depend on it.
+
+\paragraph{Code, not committed.} \code{BioFVM\_basic\_agent.\{h,cpp\}} (cell-step modes, \code{BIOFVM\_CELL\_STEP} $\in\{$\code{implicit}, \code{exp}, \code{implicit\_strang}, \code{exp\_strang}$\}$); \code{BioFVM\_microenvironment.cpp} (Strang pass, \code{cn\_adi} selection, gradient fix); \code{BioFVM\_diffusion\_cn\_adi.\{h,cpp\}} (new, \code{BIOFVM\_SOLVER=cn\_adi}); \code{Makefile}, \code{custom\_modules/extending/setup.py}; \code{BioFVM/tests/test\_cell\_step.cpp}; \code{exploration/\{dt\_seeds,cell\_step,second\_order\}/}. Default behaviour is unchanged when the two variables are not set.
+
+\paragraph{Code of the update, not committed.} \code{core/PhysiCell\_utilities.\{h,cpp\}} (faster \code{UniformRandom()}, \code{mechanics\_voxel\_size\_setting()}, \code{skip\_zero\_probability\_draws()}); \code{core/PhysiCell\_standard\_models.cpp} (\code{bernoulli\_draw}); \code{main.cpp}, \code{main\_timed.cpp}, \code{custom\_modules/extending/physicellmodule.cpp} (voxel size); \code{exploration/dt\_seeds/\{update\_data,make\_update\_figures\}.py}; \code{exploration/perf\_bench/rebench\_2026-12-12/}.
+
+\paragraph{Code of Section~\ref{sec:G}, not committed.} \code{exploration/dt\_check/}: \code{dt\_check\_harness.cpp} and \code{build.sh} (harness on the project's XML file), \code{dt\_check.py} (steps 1--3), \code{run\_samples.py}, \code{bench\_accepted.py}, \code{make\_figures.py}. Results in \code{exploration/output/dt\_check/}; \code{data/dtcheck\_*.json} keep what the report needs.
+
+\paragraph{Data.} The episode files of Section~\ref{sec:E} were in the session scratch folder and were lost in a reboot; \code{data/episodes.csv} keeps what the report needs. Those of Section~\ref{sec:F} are in \code{exploration/output/accel\_2026-12-12/runs} (ignored by git); \code{data/*\_update.csv} and \code{data/bench\_*.json} keep what the report needs.
+
+\paragraph{Incident.} An early build ran \code{make} (target \code{all}), which reinstalled the extension into \code{\textasciitilde/.local} with \code{pip3 install --force-reinstall}. The project venv was not affected. Use \code{make classic} in scratch copies.
+
+\end{document}

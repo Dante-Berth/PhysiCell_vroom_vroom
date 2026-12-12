@@ -1,0 +1,8274 @@
+{
+ "asymmetric_division": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/asymmetric_division",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/asymmetric_division/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/asymmetric_division/snapshot_run/final.xml",
+  "n_cells": 9,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 6.0,
+   "SVG interval": 6.0
+  },
+  "rules_file": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/asymmetric_division/config/cell_rules.csv",
+  "n_rules": 3,
+  "substrates": [
+   {
+    "name": "substrate",
+    "D": 100000.0,
+    "decay": 10.0,
+    "dirichlet": false
+   }
+  ],
+  "types": [
+   {
+    "name": "stem",
+    "volume": 2494.0,
+    "secretion": [
+     0.0
+    ],
+    "uptake": [
+     0.0
+    ],
+    "export": [
+     0.0
+    ]
+   },
+   {
+    "name": "progenitor_1",
+    "volume": 2494.0,
+    "secretion": [
+     0.0
+    ],
+    "uptake": [
+     0.0
+    ],
+    "export": [
+     0.0
+    ]
+   },
+   {
+    "name": "progenitor_2",
+    "volume": 2494.0,
+    "secretion": [
+     0.0
+    ],
+    "uptake": [
+     0.0
+    ],
+    "export": [
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 2.5,
+      "lambda_dt": 0.1
+     }
+    ],
+    "cells": [
+     {
+      "name": "stem",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "progenitor_1",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "progenitor_2",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 5.0,
+      "lambda_dt": 0.2
+     }
+    ],
+    "cells": [
+     {
+      "name": "stem",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "progenitor_1",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "progenitor_2",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 6.25,
+      "lambda_dt": 0.25
+     }
+    ],
+    "cells": [
+     {
+      "name": "stem",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "progenitor_1",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "progenitor_2",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 12.5,
+      "lambda_dt": 0.5
+     }
+    ],
+    "cells": [
+     {
+      "name": "stem",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "progenitor_1",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "progenitor_2",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 25.0,
+      "lambda_dt": 1.0
+     }
+    ],
+    "cells": [
+     {
+      "name": "stem",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "progenitor_1",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "progenitor_2",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.0
+  },
+  "threshold": 0.0001,
+  "e_project": 0.0,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.023539827,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.011232159,
+    "speed": 2.0957526509373663,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.009793269,
+    "speed": 2.4036740949319375,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.004321508,
+    "speed": 5.447132575017795,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.002128768,
+    "speed": 11.057957936233539,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.023179203,
+    "speed": 1.0155580845467378,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.011223761,
+    "speed": 2.0973207644033045,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.00902527,
+    "speed": 2.608213050689896,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.004415571,
+    "speed": 5.331094664767026,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.002216952,
+    "speed": 10.618104045554437,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 6.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 12.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 25)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.1,
+   "exp_strang": 0.1,
+   "cn_adi": null
+  },
+  "wall_s": 0.21881437301635742,
+  "snapshot_time": 687
+ },
+ "biorobots": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/biorobots",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/biorobots/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/biorobots/snapshot_run/final.xml",
+  "n_cells": 489,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 2.0,
+   "SVG interval": 2.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "director signal",
+    "D": 1000.0,
+    "decay": 0.1,
+    "dirichlet": false
+   },
+   {
+    "name": "cargo signal",
+    "D": 1000.0,
+    "decay": 0.4,
+    "dirichlet": false
+   }
+  ],
+  "types": [
+   {
+    "name": "director cell",
+    "volume": 2494.0,
+    "secretion": [
+     9.9,
+     0.0
+    ],
+    "uptake": [
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "cargo cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     9.9
+    ],
+    "uptake": [
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "worker cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "director signal",
+      "r": 0.025,
+      "lambda_dt": 0.001
+     },
+     {
+      "name": "cargo signal",
+      "r": 0.025,
+      "lambda_dt": 0.004
+     }
+    ],
+    "cells": [
+     {
+      "name": "director cell",
+      "nu": 0.31175,
+      "k": 3.0863250000000004,
+      "k_dt": 0.030863250000000005
+     },
+     {
+      "name": "cargo cell",
+      "nu": 0.31175,
+      "k": 3.0863250000000004,
+      "k_dt": 0.030863250000000005
+     },
+     {
+      "name": "worker cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "director signal",
+      "r": 0.05,
+      "lambda_dt": 0.002
+     },
+     {
+      "name": "cargo signal",
+      "r": 0.05,
+      "lambda_dt": 0.008
+     }
+    ],
+    "cells": [
+     {
+      "name": "director cell",
+      "nu": 0.31175,
+      "k": 3.0863250000000004,
+      "k_dt": 0.06172650000000001
+     },
+     {
+      "name": "cargo cell",
+      "nu": 0.31175,
+      "k": 3.0863250000000004,
+      "k_dt": 0.06172650000000001
+     },
+     {
+      "name": "worker cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "director signal",
+      "r": 0.0625,
+      "lambda_dt": 0.0025000000000000005
+     },
+     {
+      "name": "cargo signal",
+      "r": 0.0625,
+      "lambda_dt": 0.010000000000000002
+     }
+    ],
+    "cells": [
+     {
+      "name": "director cell",
+      "nu": 0.31175,
+      "k": 3.0863250000000004,
+      "k_dt": 0.07715812500000002
+     },
+     {
+      "name": "cargo cell",
+      "nu": 0.31175,
+      "k": 3.0863250000000004,
+      "k_dt": 0.07715812500000002
+     },
+     {
+      "name": "worker cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "director signal",
+      "r": 0.125,
+      "lambda_dt": 0.005000000000000001
+     },
+     {
+      "name": "cargo signal",
+      "r": 0.125,
+      "lambda_dt": 0.020000000000000004
+     }
+    ],
+    "cells": [
+     {
+      "name": "director cell",
+      "nu": 0.31175,
+      "k": 3.0863250000000004,
+      "k_dt": 0.15431625000000004
+     },
+     {
+      "name": "cargo cell",
+      "nu": 0.31175,
+      "k": 3.0863250000000004,
+      "k_dt": 0.15431625000000004
+     },
+     {
+      "name": "worker cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "director signal",
+      "r": 0.25,
+      "lambda_dt": 0.010000000000000002
+     },
+     {
+      "name": "cargo signal",
+      "r": 0.25,
+      "lambda_dt": 0.04000000000000001
+     }
+    ],
+    "cells": [
+     {
+      "name": "director cell",
+      "nu": 0.31175,
+      "k": 3.0863250000000004,
+      "k_dt": 0.3086325000000001
+     },
+     {
+      "name": "cargo cell",
+      "nu": 0.31175,
+      "k": 3.0863250000000004,
+      "k_dt": 0.3086325000000001
+     },
+     {
+      "name": "worker cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.0008939046618597664
+  },
+  "threshold": 0.021857392218104236,
+  "e_project": 0.021857392218104236,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.021857392218104236,
+    "e_by_substrate": {
+     "director signal": 0.021857392218104236,
+     "cargo signal": 0.019882600151400233
+    },
+    "min_rel": 0.0,
+    "seconds": 0.206435209,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.04322694857816529,
+    "e_by_substrate": {
+     "director signal": 0.04322694857816529,
+     "cargo signal": 0.038908696060649645
+    },
+    "min_rel": 0.0,
+    "seconds": 0.103241212,
+    "speed": 1.9995426729395622,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.05372927327624585,
+    "e_by_substrate": {
+     "director signal": 0.05372927327624585,
+     "cargo signal": 0.048103806894209754
+    },
+    "min_rel": 0.0,
+    "seconds": 0.080787444,
+    "speed": 2.555288282174146,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.10442416524840477,
+    "e_by_substrate": {
+     "director signal": 0.10442416524840477,
+     "cargo signal": 0.09096313122968068
+    },
+    "min_rel": 0.0,
+    "seconds": 0.039445602,
+    "speed": 5.233415096567673,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.19704004077402365,
+    "e_by_substrate": {
+     "director signal": 0.19704004077402365,
+     "cargo signal": 0.16222778094199192
+    },
+    "min_rel": 0.0,
+    "seconds": 0.020280262,
+    "speed": 10.179119431494524,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.009059575444055182,
+    "e_by_substrate": {
+     "director signal": 0.009059575444055182,
+     "cargo signal": 0.005524704200338042
+    },
+    "min_rel": 0.0,
+    "seconds": 0.223886314,
+    "speed": 0.9220537214257769,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.018432635602258128,
+    "e_by_substrate": {
+     "director signal": 0.018432635602258128,
+     "cargo signal": 0.011242831842339505
+    },
+    "min_rel": 0.0,
+    "seconds": 0.109229003,
+    "speed": 1.8899303603457773,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.023228737034599718,
+    "e_by_substrate": {
+     "director signal": 0.023228737034599718,
+     "cargo signal": 0.014169098895500467
+    },
+    "min_rel": 0.0,
+    "seconds": 0.088738551,
+    "speed": 2.326330627147608,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.048174246530400984,
+    "e_by_substrate": {
+     "director signal": 0.048174246530400984,
+     "cargo signal": 0.03012830480746221
+    },
+    "min_rel": 0.0,
+    "seconds": 0.044685873,
+    "speed": 4.619697348197718,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.10182305403090063,
+    "e_by_substrate": {
+     "director signal": 0.10182305403090063,
+     "cargo signal": 0.06917042132251078
+    },
+    "min_rel": 0.0,
+    "seconds": 0.021190549,
+    "speed": 9.741852794847365,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.00036023880991111113,
+    "e_by_substrate": {
+     "director signal": 0.0002495788257150216,
+     "cargo signal": 0.00036023880991111113
+    },
+    "min_rel": 0.0,
+    "seconds": 0.236659896,
+    "speed": 0.8722864012413831,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0014210895596306608,
+    "e_by_substrate": {
+     "director signal": 0.0009875061234927306,
+     "cargo signal": 0.0014210895596306608
+    },
+    "min_rel": 0.0,
+    "seconds": 0.130927164,
+    "speed": 1.5767179452538969,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.002214137210261906,
+    "e_by_substrate": {
+     "director signal": 0.001540529437150921,
+     "cargo signal": 0.002214137210261906
+    },
+    "min_rel": 0.0,
+    "seconds": 0.112782019,
+    "speed": 1.8303911459503133,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.008737718488888662,
+    "e_by_substrate": {
+     "director signal": 0.006135032697229762,
+     "cargo signal": 0.008737718488888662
+    },
+    "min_rel": 0.0,
+    "seconds": 0.070713284,
+    "speed": 2.9193271380240238,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.03339245179827107,
+    "e_by_substrate": {
+     "director signal": 0.024265966566716767,
+     "cargo signal": 0.03339245179827107
+    },
+    "min_rel": 0.0,
+    "seconds": 0.033333784,
+    "speed": 6.192972541011246,
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": 0.02,
+   "cn_adi": 0.05
+  },
+  "wall_s": 1.605691909790039,
+  "snapshot_time": 382
+ },
+ "cancer_biorobots": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/cancer_biorobots",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/cancer_biorobots/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/cancer_biorobots/snapshot_run/final.xml",
+  "n_cells": 605,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 60.0,
+   "SVG interval": 60.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "oxygen",
+    "D": 100000.0,
+    "decay": 0.1,
+    "dirichlet": true
+   },
+   {
+    "name": "chemoattractant",
+    "D": 1000.0,
+    "decay": 0.1,
+    "dirichlet": false
+   },
+   {
+    "name": "therapeutic",
+    "D": 1000.0,
+    "decay": 0.15625,
+    "dirichlet": false
+   }
+  ],
+  "types": [
+   {
+    "name": "cancer cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "cargo cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "uptake": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "worker cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 2.5,
+      "lambda_dt": 0.001
+     },
+     {
+      "name": "chemoattractant",
+      "r": 0.025,
+      "lambda_dt": 0.001
+     },
+     {
+      "name": "therapeutic",
+      "r": 0.025,
+      "lambda_dt": 0.0015625
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "cargo cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "worker cell",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.0031175000000000005
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 5.0,
+      "lambda_dt": 0.002
+     },
+     {
+      "name": "chemoattractant",
+      "r": 0.05,
+      "lambda_dt": 0.002
+     },
+     {
+      "name": "therapeutic",
+      "r": 0.05,
+      "lambda_dt": 0.003125
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "cargo cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "worker cell",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.006235000000000001
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 6.25,
+      "lambda_dt": 0.0025000000000000005
+     },
+     {
+      "name": "chemoattractant",
+      "r": 0.0625,
+      "lambda_dt": 0.0025000000000000005
+     },
+     {
+      "name": "therapeutic",
+      "r": 0.0625,
+      "lambda_dt": 0.00390625
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "cargo cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "worker cell",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.007793750000000001
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 12.5,
+      "lambda_dt": 0.005000000000000001
+     },
+     {
+      "name": "chemoattractant",
+      "r": 0.125,
+      "lambda_dt": 0.005000000000000001
+     },
+     {
+      "name": "therapeutic",
+      "r": 0.125,
+      "lambda_dt": 0.0078125
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "cargo cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "worker cell",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.015587500000000002
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 25.0,
+      "lambda_dt": 0.010000000000000002
+     },
+     {
+      "name": "chemoattractant",
+      "r": 0.25,
+      "lambda_dt": 0.010000000000000002
+     },
+     {
+      "name": "therapeutic",
+      "r": 0.25,
+      "lambda_dt": 0.015625
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "cargo cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "worker cell",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.031175000000000005
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.004844045729534604
+  },
+  "threshold": 0.045359546876387775,
+  "e_project": 0.045359546876387775,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.045359546876387775,
+    "e_by_substrate": {
+     "oxygen": 0.045359546876387775
+    },
+    "min_rel": 0.0,
+    "seconds": 0.204141019,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.08399218284667966,
+    "e_by_substrate": {
+     "oxygen": 0.08399218284667966
+    },
+    "min_rel": 0.0,
+    "seconds": 0.104790662,
+    "speed": 1.9480840668799286,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.10135711415354327,
+    "e_by_substrate": {
+     "oxygen": 0.10135711415354327
+    },
+    "min_rel": 0.0,
+    "seconds": 0.078939962,
+    "speed": 2.5860288481010416,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.1742776939926562,
+    "e_by_substrate": {
+     "oxygen": 0.1742776939926562
+    },
+    "min_rel": 0.0,
+    "seconds": 0.040653741,
+    "speed": 5.021457164298853,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.2778589215012892,
+    "e_by_substrate": {
+     "oxygen": 0.2778589215012892
+    },
+    "min_rel": 0.0,
+    "seconds": 0.018145993,
+    "speed": 11.249922723986503,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.04555558696370043,
+    "e_by_substrate": {
+     "oxygen": 0.04555558696370043
+    },
+    "min_rel": 0.0,
+    "seconds": 0.197678646,
+    "speed": 1.0326913054635147,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0845733345666681,
+    "e_by_substrate": {
+     "oxygen": 0.0845733345666681
+    },
+    "min_rel": 0.0,
+    "seconds": 0.108567195,
+    "speed": 1.8803195477234167,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.10217746908675507,
+    "e_by_substrate": {
+     "oxygen": 0.10217746908675507
+    },
+    "min_rel": 0.0,
+    "seconds": 0.088273284,
+    "speed": 2.3126025196932747,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.1765352270970189,
+    "e_by_substrate": {
+     "oxygen": 0.1765352270970189
+    },
+    "min_rel": 0.0,
+    "seconds": 0.045582643,
+    "speed": 4.478481403546521,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.28314761728071075,
+    "e_by_substrate": {
+     "oxygen": 0.28314761728071075
+    },
+    "min_rel": 0.0,
+    "seconds": 0.022340852,
+    "speed": 9.13756641868448,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 6.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 12.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 25)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": null,
+   "cn_adi": null
+  },
+  "wall_s": 1.5165796279907227,
+  "snapshot_time": 451
+ },
+ "cancer_immune": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/cancer_immune",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/cancer_immune/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/cancer_immune/snapshot_run/final.xml",
+  "n_cells": 18417,
+  "T": 15.0,
+  "two_d": false,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 60.0,
+   "SVG interval": 60.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "oxygen",
+    "D": 100000.0,
+    "decay": 0.1,
+    "dirichlet": true
+   },
+   {
+    "name": "immunostimulatory factor",
+    "D": 1000.0,
+    "decay": 0.016,
+    "dirichlet": false
+   }
+  ],
+  "types": [
+   {
+    "name": "cancer cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "immune cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 2.5,
+      "lambda_dt": 0.001
+     },
+     {
+      "name": "immunostimulatory factor",
+      "r": 0.025,
+      "lambda_dt": 0.00016
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "immune cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 5.0,
+      "lambda_dt": 0.002
+     },
+     {
+      "name": "immunostimulatory factor",
+      "r": 0.05,
+      "lambda_dt": 0.00032
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "immune cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 6.25,
+      "lambda_dt": 0.0025000000000000005
+     },
+     {
+      "name": "immunostimulatory factor",
+      "r": 0.0625,
+      "lambda_dt": 0.0004
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "immune cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 12.5,
+      "lambda_dt": 0.005000000000000001
+     },
+     {
+      "name": "immunostimulatory factor",
+      "r": 0.125,
+      "lambda_dt": 0.0008
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "immune cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 25.0,
+      "lambda_dt": 0.010000000000000002
+     },
+     {
+      "name": "immunostimulatory factor",
+      "r": 0.25,
+      "lambda_dt": 0.0016
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "immune cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.00413697434070025
+  },
+  "threshold": 0.07811042167096889,
+  "e_project": 0.07811042167096889,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.07811042167096889,
+    "e_by_substrate": {
+     "oxygen": 0.07811042167096889,
+     "immunostimulatory factor": 0.0034079552288531663
+    },
+    "min_rel": 0.0,
+    "seconds": 28.111440963,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.14304431603274664,
+    "e_by_substrate": {
+     "oxygen": 0.14304431603274664,
+     "immunostimulatory factor": 0.006662071483316939
+    },
+    "min_rel": 0.0,
+    "seconds": 16.864594055,
+    "speed": 1.6668910542003554,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.17091612252545466,
+    "e_by_substrate": {
+     "oxygen": 0.17091612252545466,
+     "immunostimulatory factor": 0.008236338069855237
+    },
+    "min_rel": 0.0,
+    "seconds": 12.016386538,
+    "speed": 2.3394254898593543,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.2757740413061568,
+    "e_by_substrate": {
+     "oxygen": 0.2757740413061568,
+     "immunostimulatory factor": 0.01567852548482868
+    },
+    "min_rel": 0.0,
+    "seconds": 4.977570886,
+    "speed": 5.647622426044542,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.3839640297921268,
+    "e_by_substrate": {
+     "oxygen": 0.3839640297921268,
+     "immunostimulatory factor": 0.028170418764238255
+    },
+    "min_rel": 0.0,
+    "seconds": 2.479974906,
+    "speed": 11.335373150344289,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.042533937051007775,
+    "e_by_substrate": {
+     "oxygen": 0.042533937051007775,
+     "immunostimulatory factor": 0.0013043880200304745
+    },
+    "min_rel": 0.0,
+    "seconds": 29.186464355,
+    "speed": 0.9631670565189293,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.08265195203018556,
+    "e_by_substrate": {
+     "oxygen": 0.08265195203018556,
+     "immunostimulatory factor": 0.0026323890659725115
+    },
+    "min_rel": 0.0,
+    "seconds": 17.965095925,
+    "speed": 1.5647810109313403,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.1012928138077315,
+    "e_by_substrate": {
+     "oxygen": 0.1012928138077315,
+     "immunostimulatory factor": 0.0033116496054065828
+    },
+    "min_rel": 0.0,
+    "seconds": 15.415581305,
+    "speed": 1.8235732021264832,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.18185114528568663,
+    "e_by_substrate": {
+     "oxygen": 0.18185114528568663,
+     "immunostimulatory factor": 0.006813564534752537
+    },
+    "min_rel": 0.0,
+    "seconds": 6.985491977,
+    "speed": 4.024260718580452,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.2947854920315253,
+    "e_by_substrate": {
+     "oxygen": 0.2947854920315253,
+     "immunostimulatory factor": 0.014185528333220804
+    },
+    "min_rel": 0.0,
+    "seconds": 2.705302081,
+    "speed": 10.391239174520857,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [
+     "CN-ADI is 2D only",
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [
+     "CN-ADI is 2D only",
+     "CN-ADI positivity needs r <= 1 (r = 5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [
+     "CN-ADI is 2D only",
+     "CN-ADI positivity needs r <= 1 (r = 6.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI is 2D only",
+     "CN-ADI positivity needs r <= 1 (r = 12.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI is 2D only",
+     "CN-ADI positivity needs r <= 1 (r = 25)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": 0.01,
+   "cn_adi": null
+  },
+  "wall_s": 211.32396626472473,
+  "snapshot_time": 6
+ },
+ "celltypes3": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/celltypes3",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/celltypes3/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/celltypes3/snapshot_run/final.xml",
+  "n_cells": 130,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 60.0,
+   "SVG interval": 30.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "resource",
+    "D": 100000.0,
+    "decay": 0.0,
+    "dirichlet": true
+   },
+   {
+    "name": "signal A",
+    "D": 1000.0,
+    "decay": 0.1,
+    "dirichlet": true
+   },
+   {
+    "name": "signal B",
+    "D": 1000.0,
+    "decay": 0.1,
+    "dirichlet": true
+   },
+   {
+    "name": "signal C",
+    "D": 1000.0,
+    "decay": 0.1,
+    "dirichlet": true
+   }
+  ],
+  "types": [
+   {
+    "name": "default",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "A",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "B",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    "uptake": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "C",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "uptake": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "resource",
+      "r": 2.5,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "signal A",
+      "r": 0.025,
+      "lambda_dt": 0.001
+     },
+     {
+      "name": "signal B",
+      "r": 0.025,
+      "lambda_dt": 0.001
+     },
+     {
+      "name": "signal C",
+      "r": 0.025,
+      "lambda_dt": 0.001
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "A",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.0031175000000000005
+     },
+     {
+      "name": "B",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.0031175000000000005
+     },
+     {
+      "name": "C",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.0031175000000000005
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "resource",
+      "r": 5.0,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "signal A",
+      "r": 0.05,
+      "lambda_dt": 0.002
+     },
+     {
+      "name": "signal B",
+      "r": 0.05,
+      "lambda_dt": 0.002
+     },
+     {
+      "name": "signal C",
+      "r": 0.05,
+      "lambda_dt": 0.002
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "A",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.006235000000000001
+     },
+     {
+      "name": "B",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.006235000000000001
+     },
+     {
+      "name": "C",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.006235000000000001
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "resource",
+      "r": 6.25,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "signal A",
+      "r": 0.0625,
+      "lambda_dt": 0.0025000000000000005
+     },
+     {
+      "name": "signal B",
+      "r": 0.0625,
+      "lambda_dt": 0.0025000000000000005
+     },
+     {
+      "name": "signal C",
+      "r": 0.0625,
+      "lambda_dt": 0.0025000000000000005
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "A",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.007793750000000001
+     },
+     {
+      "name": "B",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.007793750000000001
+     },
+     {
+      "name": "C",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.007793750000000001
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "resource",
+      "r": 12.5,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "signal A",
+      "r": 0.125,
+      "lambda_dt": 0.005000000000000001
+     },
+     {
+      "name": "signal B",
+      "r": 0.125,
+      "lambda_dt": 0.005000000000000001
+     },
+     {
+      "name": "signal C",
+      "r": 0.125,
+      "lambda_dt": 0.005000000000000001
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "A",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.015587500000000002
+     },
+     {
+      "name": "B",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.015587500000000002
+     },
+     {
+      "name": "C",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.015587500000000002
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "resource",
+      "r": 25.0,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "signal A",
+      "r": 0.25,
+      "lambda_dt": 0.010000000000000002
+     },
+     {
+      "name": "signal B",
+      "r": 0.25,
+      "lambda_dt": 0.010000000000000002
+     },
+     {
+      "name": "signal C",
+      "r": 0.25,
+      "lambda_dt": 0.010000000000000002
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "A",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.031175000000000005
+     },
+     {
+      "name": "B",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.031175000000000005
+     },
+     {
+      "name": "C",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.031175000000000005
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.0034297404781821195
+  },
+  "threshold": 0.06138225508337891,
+  "e_project": 0.06138225508337891,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.06138225508337891,
+    "e_by_substrate": {
+     "resource": 0.06138225508337891,
+     "signal A": 0.013605751414970927,
+     "signal B": 0.006179028088149014,
+     "signal C": 0.009680242076301238
+    },
+    "min_rel": 0.0,
+    "seconds": 0.097388894,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.11750170339987775,
+    "e_by_substrate": {
+     "resource": 0.11750170339987775,
+     "signal A": 0.027196264004889458,
+     "signal B": 0.012355837787047488,
+     "signal C": 0.01936685408302879
+    },
+    "min_rel": 0.0,
+    "seconds": 0.050608166,
+    "speed": 1.924371138049144,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.14338562506805352,
+    "e_by_substrate": {
+     "resource": 0.14338562506805352,
+     "signal A": 0.03398360232570414,
+     "signal B": 0.015442485130577997,
+     "signal C": 0.024211012538511552
+    },
+    "min_rel": 0.0,
+    "seconds": 0.040886496,
+    "speed": 2.3819329981224118,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.2540652290718709,
+    "e_by_substrate": {
+     "resource": 0.2540652290718709,
+     "signal A": 0.06780633701494486,
+     "signal B": 0.03084354553868248,
+     "signal C": 0.04841536826533975
+    },
+    "min_rel": 0.0,
+    "seconds": 0.020217634,
+    "speed": 4.817027254524441,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.4077060980544371,
+    "e_by_substrate": {
+     "resource": 0.4077060980544371,
+     "signal A": 0.13461908198186762,
+     "signal B": 0.061374527153742704,
+     "signal C": 0.09654825903123905
+    },
+    "min_rel": 0.0,
+    "seconds": 0.010042702,
+    "speed": 9.69747922421675,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.03524789118570493,
+    "e_by_substrate": {
+     "resource": 0.03524789118570493,
+     "signal A": 0.005276040611361287,
+     "signal B": 0.002434232267037801,
+     "signal C": 0.0037203641301836606
+    },
+    "min_rel": 0.0,
+    "seconds": 0.09901047,
+    "speed": 0.9836221765233515,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.06991185810942258,
+    "e_by_substrate": {
+     "resource": 0.06991185810942258,
+     "signal A": 0.01064104235017765,
+     "signal B": 0.004905767983170442,
+     "signal C": 0.007509105175793727
+    },
+    "min_rel": 0.0,
+    "seconds": 0.05261788,
+    "speed": 1.8508707306337695,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.08659276882384825,
+    "e_by_substrate": {
+     "resource": 0.08659276882384825,
+     "signal A": 0.013354761978726658,
+     "signal B": 0.006154616297618156,
+     "signal C": 0.009427644563499664
+    },
+    "min_rel": 0.0,
+    "seconds": 0.04175639,
+    "speed": 2.3323111504610434,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.16342726692038134,
+    "e_by_substrate": {
+     "resource": 0.16342726692038134,
+     "signal A": 0.027200853667652923,
+     "signal B": 0.01251503811956987,
+     "signal C": 0.019237587170420203
+    },
+    "min_rel": 0.0,
+    "seconds": 0.021380252,
+    "speed": 4.55508634790647,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.28920785248006625,
+    "e_by_substrate": {
+     "resource": 0.28920785248006625,
+     "signal A": 0.05600624381593651,
+     "signal B": 0.025702312453265708,
+     "signal C": 0.03974834525784644
+    },
+    "min_rel": 0.0,
+    "seconds": 0.009486684,
+    "speed": 10.265852008984382,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 6.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 12.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 25)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": 0.01,
+   "cn_adi": null
+  },
+  "wall_s": 0.7815213203430176,
+  "snapshot_time": 1292
+ },
+ "custom_division": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/custom_division",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/custom_division/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/custom_division/snapshot_run/final.xml",
+  "n_cells": 5,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 30.0,
+   "SVG interval": 30.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "oxygen",
+    "D": 100000.0,
+    "decay": 0.1,
+    "dirichlet": true
+   }
+  ],
+  "types": [
+   {
+    "name": "default",
+    "volume": 2494.0,
+    "secretion": [
+     0.0
+    ],
+    "uptake": [
+     10.0
+    ],
+    "export": [
+     0.0
+    ]
+   },
+   {
+    "name": "ctype1",
+    "volume": 2494.0,
+    "secretion": [
+     0.0
+    ],
+    "uptake": [
+     10.0
+    ],
+    "export": [
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 2.5,
+      "lambda_dt": 0.001
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "ctype1",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 5.0,
+      "lambda_dt": 0.002
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "ctype1",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 6.25,
+      "lambda_dt": 0.0025000000000000005
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "ctype1",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 12.5,
+      "lambda_dt": 0.005000000000000001
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "ctype1",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 25.0,
+      "lambda_dt": 0.010000000000000002
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "ctype1",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.0019887974529258882
+  },
+  "threshold": 0.035052150517274366,
+  "e_project": 0.035052150517274366,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.035052150517274366,
+    "e_by_substrate": {
+     "oxygen": 0.035052150517274366
+    },
+    "min_rel": 0.0,
+    "seconds": 0.014920604,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.06868007091364273,
+    "e_by_substrate": {
+     "oxygen": 0.06868007091364273
+    },
+    "min_rel": 0.0,
+    "seconds": 0.005279304,
+    "speed": 2.8262445201109845,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.08475956035508485,
+    "e_by_substrate": {
+     "oxygen": 0.08475956035508485
+    },
+    "min_rel": 0.0,
+    "seconds": 0.005050468,
+    "speed": 2.9543012647540783,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.15828966972191003,
+    "e_by_substrate": {
+     "oxygen": 0.15828966972191003
+    },
+    "min_rel": 0.0,
+    "seconds": 0.002064577,
+    "speed": 7.226954480263996,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.2774101158224351,
+    "e_by_substrate": {
+     "oxygen": 0.2774101158224351
+    },
+    "min_rel": 0.0,
+    "seconds": 0.001046291,
+    "speed": 14.260472468940286,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.020724018666567413,
+    "e_by_substrate": {
+     "oxygen": 0.020724018666567413
+    },
+    "min_rel": 0.0,
+    "seconds": 0.011523583,
+    "speed": 1.2947886087165772,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.04172008012996754,
+    "e_by_substrate": {
+     "oxygen": 0.04172008012996754
+    },
+    "min_rel": 0.0,
+    "seconds": 0.005579681,
+    "speed": 2.6740962431364803,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.05206555392156138,
+    "e_by_substrate": {
+     "oxygen": 0.05206555392156138
+    },
+    "min_rel": 0.0,
+    "seconds": 0.005246296,
+    "speed": 2.8440263378200545,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.10194427872712715,
+    "e_by_substrate": {
+     "oxygen": 0.10194427872712715
+    },
+    "min_rel": 0.0,
+    "seconds": 0.002411791,
+    "speed": 6.18652445423339,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.19269833944975395,
+    "e_by_substrate": {
+     "oxygen": 0.19269833944975395
+    },
+    "min_rel": 0.0,
+    "seconds": 0.001469766,
+    "speed": 10.151686731085086,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 6.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 12.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 25)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": 0.01,
+   "cn_adi": null
+  },
+  "wall_s": 0.12006044387817383,
+  "snapshot_time": 968
+ },
+ "episode": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/episode",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/episode/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/episode/output/episode00000003/final.xml",
+  "n_cells": 36,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 60.0,
+   "SVG interval": 60.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "substrate_a",
+    "D": 30.0,
+    "decay": 0.003,
+    "dirichlet": false
+   },
+   {
+    "name": "substrate_b",
+    "D": 31.0,
+    "decay": 0.0031,
+    "dirichlet": false
+   },
+   {
+    "name": "substrate_c",
+    "D": 32.0,
+    "decay": 0.0032,
+    "dirichlet": false
+   }
+  ],
+  "types": [
+   {
+    "name": "celltype_a",
+    "volume": 2494.0,
+    "secretion": [
+     30.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "celltype_b",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     31.0,
+     0.0
+    ],
+    "uptake": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "celltype_c",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     32.0
+    ],
+    "uptake": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "substrate_a",
+      "r": 0.00075,
+      "lambda_dt": 3e-05
+     },
+     {
+      "name": "substrate_b",
+      "r": 0.000775,
+      "lambda_dt": 3.1e-05
+     },
+     {
+      "name": "substrate_c",
+      "r": 0.0008,
+      "lambda_dt": 3.2000000000000005e-05
+     }
+    ],
+    "cells": [
+     {
+      "name": "celltype_a",
+      "nu": 0.31175,
+      "k": 9.352500000000001,
+      "k_dt": 0.09352500000000001
+     },
+     {
+      "name": "celltype_b",
+      "nu": 0.31175,
+      "k": 9.664250000000001,
+      "k_dt": 0.0966425
+     },
+     {
+      "name": "celltype_c",
+      "nu": 0.31175,
+      "k": 9.976,
+      "k_dt": 0.09976000000000002
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "substrate_a",
+      "r": 0.0015,
+      "lambda_dt": 6e-05
+     },
+     {
+      "name": "substrate_b",
+      "r": 0.00155,
+      "lambda_dt": 6.2e-05
+     },
+     {
+      "name": "substrate_c",
+      "r": 0.0016,
+      "lambda_dt": 6.400000000000001e-05
+     }
+    ],
+    "cells": [
+     {
+      "name": "celltype_a",
+      "nu": 0.31175,
+      "k": 9.352500000000001,
+      "k_dt": 0.18705000000000002
+     },
+     {
+      "name": "celltype_b",
+      "nu": 0.31175,
+      "k": 9.664250000000001,
+      "k_dt": 0.193285
+     },
+     {
+      "name": "celltype_c",
+      "nu": 0.31175,
+      "k": 9.976,
+      "k_dt": 0.19952000000000003
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "substrate_a",
+      "r": 0.001875,
+      "lambda_dt": 7.500000000000001e-05
+     },
+     {
+      "name": "substrate_b",
+      "r": 0.0019375,
+      "lambda_dt": 7.75e-05
+     },
+     {
+      "name": "substrate_c",
+      "r": 0.002,
+      "lambda_dt": 8e-05
+     }
+    ],
+    "cells": [
+     {
+      "name": "celltype_a",
+      "nu": 0.31175,
+      "k": 9.352500000000001,
+      "k_dt": 0.23381250000000003
+     },
+     {
+      "name": "celltype_b",
+      "nu": 0.31175,
+      "k": 9.664250000000001,
+      "k_dt": 0.24160625000000002
+     },
+     {
+      "name": "celltype_c",
+      "nu": 0.31175,
+      "k": 9.976,
+      "k_dt": 0.24940000000000004
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "substrate_a",
+      "r": 0.00375,
+      "lambda_dt": 0.00015000000000000001
+     },
+     {
+      "name": "substrate_b",
+      "r": 0.003875,
+      "lambda_dt": 0.000155
+     },
+     {
+      "name": "substrate_c",
+      "r": 0.004,
+      "lambda_dt": 0.00016
+     }
+    ],
+    "cells": [
+     {
+      "name": "celltype_a",
+      "nu": 0.31175,
+      "k": 9.352500000000001,
+      "k_dt": 0.46762500000000007
+     },
+     {
+      "name": "celltype_b",
+      "nu": 0.31175,
+      "k": 9.664250000000001,
+      "k_dt": 0.48321250000000004
+     },
+     {
+      "name": "celltype_c",
+      "nu": 0.31175,
+      "k": 9.976,
+      "k_dt": 0.4988000000000001
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "substrate_a",
+      "r": 0.0075,
+      "lambda_dt": 0.00030000000000000003
+     },
+     {
+      "name": "substrate_b",
+      "r": 0.00775,
+      "lambda_dt": 0.00031
+     },
+     {
+      "name": "substrate_c",
+      "r": 0.008,
+      "lambda_dt": 0.00032
+     }
+    ],
+    "cells": [
+     {
+      "name": "celltype_a",
+      "nu": 0.31175,
+      "k": 9.352500000000001,
+      "k_dt": 0.9352500000000001
+     },
+     {
+      "name": "celltype_b",
+      "nu": 0.31175,
+      "k": 9.664250000000001,
+      "k_dt": 0.9664250000000001
+     },
+     {
+      "name": "celltype_c",
+      "nu": 0.31175,
+      "k": 9.976,
+      "k_dt": 0.9976000000000002
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 1.384342900039449e-05
+  },
+  "threshold": 0.0003829762773535661,
+  "e_project": 0.0003829762773535661,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.0003829762773535661,
+    "e_by_substrate": {
+     "substrate_a": 0.00035509368043435535,
+     "substrate_b": 0.0003719719797690162,
+     "substrate_c": 0.0003829762773535661
+    },
+    "min_rel": 0.0,
+    "seconds": 0.072180004,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0007645796254641315,
+    "e_by_substrate": {
+     "substrate_a": 0.000708972879951962,
+     "substrate_b": 0.0007426271871921778,
+     "substrate_c": 0.0007645796254641315
+    },
+    "min_rel": 0.0,
+    "seconds": 0.031891077,
+    "speed": 2.2633291437601812,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.0009549158157166176,
+    "e_by_substrate": {
+     "substrate_a": 0.0008855014862132154,
+     "substrate_b": 0.0009275127345252094,
+     "substrate_c": 0.0009549158157166176
+    },
+    "min_rel": 0.0,
+    "seconds": 0.025899223,
+    "speed": 2.786956350003242,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.0019019672653719172,
+    "e_by_substrate": {
+     "substrate_a": 0.0017640559282528047,
+     "substrate_b": 0.0018475434651301615,
+     "substrate_c": 0.0019019672653719172
+    },
+    "min_rel": 0.0,
+    "seconds": 0.013248846,
+    "speed": 5.4480219635732805,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.0037731734450062743,
+    "e_by_substrate": {
+     "substrate_a": 0.0035074353423023255,
+     "substrate_b": 0.0036658531308301355,
+     "substrate_c": 0.0037731734450062743
+    },
+    "min_rel": 0.0,
+    "seconds": 0.00681837,
+    "speed": 10.58610841007455,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.0001430110852148165,
+    "e_by_substrate": {
+     "substrate_a": 0.00013208354848390187,
+     "substrate_b": 0.00013927931133791177,
+     "substrate_c": 0.0001430110852148165
+    },
+    "min_rel": 0.0,
+    "seconds": 0.084123342,
+    "speed": 0.8580258734846745,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.00029854502493921074,
+    "e_by_substrate": {
+     "substrate_a": 0.0002754678453322022,
+     "substrate_b": 0.00029172619573850724,
+     "substrate_c": 0.00029854502493921074
+    },
+    "min_rel": 0.0,
+    "seconds": 0.032304053,
+    "speed": 2.2343946748725307,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.0003810102201074682,
+    "e_by_substrate": {
+     "substrate_a": 0.0003514323501818395,
+     "substrate_b": 0.00037288547963209727,
+     "substrate_c": 0.0003810102201074682
+    },
+    "min_rel": 0.0,
+    "seconds": 0.026028507,
+    "speed": 2.7731134943698463,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.0008427192238565164,
+    "e_by_substrate": {
+     "substrate_a": 0.0007798261114738777,
+     "substrate_b": 0.0008267388785566946,
+     "substrate_c": 0.0008427192238565164
+    },
+    "min_rel": 0.0,
+    "seconds": 0.013033902,
+    "speed": 5.537866097197908,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.0019880683586349333,
+    "e_by_substrate": {
+     "substrate_a": 0.0018457014433049582,
+     "substrate_b": 0.0019545736354750712,
+     "substrate_c": 0.0019880683586349333
+    },
+    "min_rel": 0.0,
+    "seconds": 0.005764642,
+    "speed": 12.52115985693474,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [],
+    "e": 1.0557323121269323e-05,
+    "e_by_substrate": {
+     "substrate_a": 1.0071705839948178e-05,
+     "substrate_b": 1.0501023486490845e-05,
+     "substrate_c": 1.0557323121269323e-05
+    },
+    "min_rel": 0.0,
+    "seconds": 0.075158375,
+    "speed": 0.9603720676504781,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [],
+    "e": 4.150421866644886e-05,
+    "e_by_substrate": {
+     "substrate_a": 3.959430137885419e-05,
+     "substrate_b": 4.1283592049825104e-05,
+     "substrate_c": 4.150421866644886e-05
+    },
+    "min_rel": 0.0,
+    "seconds": 0.050289617,
+    "speed": 1.4352864130979563,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [],
+    "e": 6.461251668888495e-05,
+    "e_by_substrate": {
+     "substrate_a": 6.163831686930432e-05,
+     "substrate_b": 6.426988716229872e-05,
+     "substrate_c": 6.461251668888495e-05
+    },
+    "min_rel": 0.0,
+    "seconds": 0.044581543,
+    "speed": 1.619055760362534,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.00025384662017180975,
+    "e_by_substrate": {
+     "substrate_a": 0.00024213290657817046,
+     "substrate_b": 0.0002525275604847298,
+     "substrate_c": 0.00025384662017180975
+    },
+    "min_rel": 0.0,
+    "seconds": 0.032955976,
+    "speed": 2.1901947009549954,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.0009552722257229236,
+    "e_by_substrate": {
+     "substrate_a": 0.0009107839878689911,
+     "substrate_b": 0.0009506916795484381,
+     "substrate_c": 0.0009552722257229236
+    },
+    "min_rel": 0.0,
+    "seconds": 0.019105447,
+    "speed": 3.7779803843375137,
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": 0.025,
+   "cn_adi": 0.05
+  },
+  "wall_s": 0.573967695236206,
+  "snapshot_time": 425
+ },
+ "heterogeneity": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/heterogeneity",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/heterogeneity/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/heterogeneity/snapshot_run/final.xml",
+  "n_cells": 910,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 60.0,
+   "SVG interval": 60.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "oxygen",
+    "D": 100000.0,
+    "decay": 0.1,
+    "dirichlet": true
+   }
+  ],
+  "types": [
+   {
+    "name": "cancer cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0
+    ],
+    "uptake": [
+     10.0
+    ],
+    "export": [
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 2.5,
+      "lambda_dt": 0.001
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 5.0,
+      "lambda_dt": 0.002
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 6.25,
+      "lambda_dt": 0.0025000000000000005
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 12.5,
+      "lambda_dt": 0.005000000000000001
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 25.0,
+      "lambda_dt": 0.010000000000000002
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.004656683037056628
+  },
+  "threshold": 0.04414597092974928,
+  "e_project": 0.04414597092974928,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.04414597092974928,
+    "e_by_substrate": {
+     "oxygen": 0.04414597092974928
+    },
+    "min_rel": 0.0,
+    "seconds": 0.162343062,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.08271552386861869,
+    "e_by_substrate": {
+     "oxygen": 0.08271552386861869
+    },
+    "min_rel": 0.0,
+    "seconds": 0.084956713,
+    "speed": 1.9108915148353256,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.10029192848402957,
+    "e_by_substrate": {
+     "oxygen": 0.10029192848402957
+    },
+    "min_rel": 0.0,
+    "seconds": 0.061938462,
+    "speed": 2.6210379909013564,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.17533268731496854,
+    "e_by_substrate": {
+     "oxygen": 0.17533268731496854
+    },
+    "min_rel": 0.0,
+    "seconds": 0.031902631,
+    "speed": 5.08870450214592,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.2841986526804561,
+    "e_by_substrate": {
+     "oxygen": 0.2841986526804561
+    },
+    "min_rel": 0.0,
+    "seconds": 0.016439139,
+    "speed": 9.87539931379618,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.04425356897165145,
+    "e_by_substrate": {
+     "oxygen": 0.04425356897165145
+    },
+    "min_rel": 0.0,
+    "seconds": 0.169522067,
+    "speed": 0.9576515015003918,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0830385499353185,
+    "e_by_substrate": {
+     "oxygen": 0.0830385499353185
+    },
+    "min_rel": 0.0,
+    "seconds": 0.09910289,
+    "speed": 1.6381264158895872,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.10075018761414949,
+    "e_by_substrate": {
+     "oxygen": 0.10075018761414949
+    },
+    "min_rel": 0.0,
+    "seconds": 0.081860076,
+    "speed": 1.9831775137858412,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.17661564910857785,
+    "e_by_substrate": {
+     "oxygen": 0.17661564910857785
+    },
+    "min_rel": 0.0,
+    "seconds": 0.044162964,
+    "speed": 3.676000143468632,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.2872608579054699,
+    "e_by_substrate": {
+     "oxygen": 0.2872608579054699
+    },
+    "min_rel": 0.0,
+    "seconds": 0.020396039,
+    "speed": 7.9595387123941075,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 6.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 12.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 25)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": null,
+   "cn_adi": null
+  },
+  "wall_s": 1.129042387008667,
+  "snapshot_time": 295
+ },
+ "immune_function": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/immune_function",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/immune_function/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/immune_function/snapshot_run/final.xml",
+  "n_cells": 21,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 60.0,
+   "SVG interval": 1.0
+  },
+  "rules_file": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/immune_function/config/cell_rules.csv",
+  "n_rules": 5,
+  "substrates": [
+   {
+    "name": "doxorubicin",
+    "D": 1000.0,
+    "decay": 0.0,
+    "dirichlet": true
+   },
+   {
+    "name": "apoptotic debris",
+    "D": 1.0,
+    "decay": 0.0,
+    "dirichlet": false
+   },
+   {
+    "name": "necrotic debris",
+    "D": 1.0,
+    "decay": 0.0,
+    "dirichlet": false
+   },
+   {
+    "name": "pro-inflammatory factor",
+    "D": 10000.0,
+    "decay": 1.0,
+    "dirichlet": false
+   },
+   {
+    "name": "anti-inflammatory factor",
+    "D": 10000.0,
+    "decay": 1.0,
+    "dirichlet": false
+   }
+  ],
+  "types": [
+   {
+    "name": "tumor cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     1.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "macrophage",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     1.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "fast T cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     100.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     1.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "slow T cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     100.0
+    ],
+    "uptake": [
+     10.0,
+     1.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "effector T cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "exhausted T cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     1.0,
+     1.0,
+     0.1,
+     0.1
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "doxorubicin",
+      "r": 0.025,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "apoptotic debris",
+      "r": 2.5e-05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "necrotic debris",
+      "r": 2.5e-05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "pro-inflammatory factor",
+      "r": 0.25,
+      "lambda_dt": 0.01
+     },
+     {
+      "name": "anti-inflammatory factor",
+      "r": 0.25,
+      "lambda_dt": 0.01
+     }
+    ],
+    "cells": [
+     {
+      "name": "tumor cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "fast T cell",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "slow T cell",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "effector T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "exhausted T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "doxorubicin",
+      "r": 0.05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "apoptotic debris",
+      "r": 5e-05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "necrotic debris",
+      "r": 5e-05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "pro-inflammatory factor",
+      "r": 0.5,
+      "lambda_dt": 0.02
+     },
+     {
+      "name": "anti-inflammatory factor",
+      "r": 0.5,
+      "lambda_dt": 0.02
+     }
+    ],
+    "cells": [
+     {
+      "name": "tumor cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "fast T cell",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.6235
+     },
+     {
+      "name": "slow T cell",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.6235
+     },
+     {
+      "name": "effector T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "exhausted T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "doxorubicin",
+      "r": 0.0625,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "apoptotic debris",
+      "r": 6.25e-05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "necrotic debris",
+      "r": 6.25e-05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "pro-inflammatory factor",
+      "r": 0.625,
+      "lambda_dt": 0.025
+     },
+     {
+      "name": "anti-inflammatory factor",
+      "r": 0.625,
+      "lambda_dt": 0.025
+     }
+    ],
+    "cells": [
+     {
+      "name": "tumor cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "fast T cell",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.7793750000000002
+     },
+     {
+      "name": "slow T cell",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.7793750000000002
+     },
+     {
+      "name": "effector T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "exhausted T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "doxorubicin",
+      "r": 0.125,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "apoptotic debris",
+      "r": 0.000125,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "necrotic debris",
+      "r": 0.000125,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "pro-inflammatory factor",
+      "r": 1.25,
+      "lambda_dt": 0.05
+     },
+     {
+      "name": "anti-inflammatory factor",
+      "r": 1.25,
+      "lambda_dt": 0.05
+     }
+    ],
+    "cells": [
+     {
+      "name": "tumor cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "fast T cell",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 1.5587500000000003
+     },
+     {
+      "name": "slow T cell",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 1.5587500000000003
+     },
+     {
+      "name": "effector T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "exhausted T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "doxorubicin",
+      "r": 0.25,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "apoptotic debris",
+      "r": 0.00025,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "necrotic debris",
+      "r": 0.00025,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "pro-inflammatory factor",
+      "r": 2.5,
+      "lambda_dt": 0.1
+     },
+     {
+      "name": "anti-inflammatory factor",
+      "r": 2.5,
+      "lambda_dt": 0.1
+     }
+    ],
+    "cells": [
+     {
+      "name": "tumor cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "fast T cell",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 3.1175000000000006
+     },
+     {
+      "name": "slow T cell",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 3.1175000000000006
+     },
+     {
+      "name": "effector T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "exhausted T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.009772443404027865
+  },
+  "threshold": 0.20572733276043717,
+  "e_project": 0.20572733276043717,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.20572733276043717,
+    "e_by_substrate": {
+     "doxorubicin": 0.006858595026523806,
+     "apoptotic debris": 1.8018390179037029e-06,
+     "necrotic debris": 1.3831867349373585e-06,
+     "pro-inflammatory factor": 0.08846238924371977,
+     "anti-inflammatory factor": 0.20572733276043717
+    },
+    "min_rel": 0.0,
+    "seconds": 0.037227512,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.36698196831535385,
+    "e_by_substrate": {
+     "doxorubicin": 0.01344054864166419,
+     "apoptotic debris": 3.6035090131686543e-06,
+     "necrotic debris": 2.766203163069173e-06,
+     "pro-inflammatory factor": 0.17306558046617362,
+     "anti-inflammatory factor": 0.36698196831535385
+    },
+    "min_rel": 0.0,
+    "seconds": 0.018526051,
+    "speed": 2.0094682887356834,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.4343668183621337,
+    "e_by_substrate": {
+     "doxorubicin": 0.016628445253035834,
+     "apoptotic debris": 4.50427844041657e-06,
+     "necrotic debris": 3.4576495749284127e-06,
+     "pro-inflammatory factor": 0.2117614476142058,
+     "anti-inflammatory factor": 0.4343668183621337
+    },
+    "min_rel": 0.0,
+    "seconds": 0.015101116,
+    "speed": 2.4652159482782596,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.6811379912428626,
+    "e_by_substrate": {
+     "doxorubicin": 0.03155166857509542,
+     "apoptotic debris": 9.007465199812074e-06,
+     "necrotic debris": 6.9142597499135255e-06,
+     "pro-inflammatory factor": 0.3689468840413979,
+     "anti-inflammatory factor": 0.6811379912428626
+    },
+    "min_rel": 0.0,
+    "seconds": 0.007871107,
+    "speed": 4.72964120548736,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.9413196851064876,
+    "e_by_substrate": {
+     "doxorubicin": 0.05663919856914597,
+     "apoptotic debris": 1.801053911048014e-05,
+     "necrotic debris": 1.3824372035817645e-05,
+     "pro-inflammatory factor": 0.5600732067338295,
+     "anti-inflammatory factor": 0.9413196851064876
+    },
+    "min_rel": 0.0,
+    "seconds": 0.003592337,
+    "speed": 10.363034425779095,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.10665561423704847,
+    "e_by_substrate": {
+     "doxorubicin": 0.002327673618185755,
+     "apoptotic debris": 1.7829381492399972e-06,
+     "necrotic debris": 5.980050757504439e-07,
+     "pro-inflammatory factor": 0.03770271743263157,
+     "anti-inflammatory factor": 0.10665561423704847
+    },
+    "min_rel": 0.0,
+    "seconds": 0.037723438,
+    "speed": 0.9868536372533171,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.22781903745508786,
+    "e_by_substrate": {
+     "doxorubicin": 0.004718137178659154,
+     "apoptotic debris": 3.565735031340976e-06,
+     "necrotic debris": 1.1969144887794232e-06,
+     "pro-inflammatory factor": 0.09069201903876063,
+     "anti-inflammatory factor": 0.22781903745508786
+    },
+    "min_rel": 0.0,
+    "seconds": 0.018775701,
+    "speed": 1.982749512255228,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.29014844802372264,
+    "e_by_substrate": {
+     "doxorubicin": 0.005935249447848401,
+     "apoptotic debris": 4.457078295045614e-06,
+     "necrotic debris": 1.496710295193726e-06,
+     "pro-inflammatory factor": 0.11920041108820434,
+     "anti-inflammatory factor": 0.29014844802372264
+    },
+    "min_rel": 0.0,
+    "seconds": 0.015145327,
+    "speed": 2.4580196914863572,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.5889685018400974,
+    "e_by_substrate": {
+     "doxorubicin": 0.012212624132547645,
+     "apoptotic debris": 8.913238167689288e-06,
+     "necrotic debris": 2.9990952444021415e-06,
+     "pro-inflammatory factor": 0.2601736763412887,
+     "anti-inflammatory factor": 0.5889685018400974
+    },
+    "min_rel": 0.0,
+    "seconds": 0.008204539,
+    "speed": 4.537428854930179,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 1.0259100609909355,
+    "e_by_substrate": {
+     "doxorubicin": 0.025507763678136675,
+     "apoptotic debris": 1.782277743142044e-05,
+     "necrotic debris": 6.020882450913709e-06,
+     "pro-inflammatory factor": 0.47943327449381135,
+     "anti-inflammatory factor": 1.0259100609909355
+    },
+    "min_rel": 0.0,
+    "seconds": 0.003454828,
+    "speed": 10.775503729852831,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.025825680859134177,
+    "e_by_substrate": {
+     "doxorubicin": 0.0005299154772011594,
+     "apoptotic debris": 4.096602552245181e-09,
+     "necrotic debris": 6.517108623688485e-09,
+     "pro-inflammatory factor": 0.0245242320809866,
+     "anti-inflammatory factor": 0.025825680859134177
+    },
+    "min_rel": 0.0,
+    "seconds": 0.030564093,
+    "speed": 1.2180146160398084,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.09808638120379945,
+    "e_by_substrate": {
+     "doxorubicin": 0.001045805969171143,
+     "apoptotic debris": 1.6146050875026285e-08,
+     "necrotic debris": 2.5685874241045273e-08,
+     "pro-inflammatory factor": 0.09393092434674989,
+     "anti-inflammatory factor": 0.09808638120379945
+    },
+    "min_rel": 0.0,
+    "seconds": 0.01641091,
+    "speed": 2.2684611639452044,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.1484742847895564,
+    "e_by_substrate": {
+     "doxorubicin": 0.0012983983920207276,
+     "apoptotic debris": 2.518311801552565e-08,
+     "necrotic debris": 4.0062417241499174e-08,
+     "pro-inflammatory factor": 0.14327459401862302,
+     "anti-inflammatory factor": 0.1484742847895564
+    },
+    "min_rel": 0.0,
+    "seconds": 0.013677785,
+    "speed": 2.721750049441485,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 1.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": 0.01,
+   "cn_adi": 0.025
+  },
+  "wall_s": 0.2986924648284912,
+  "snapshot_time": 848
+ },
+ "interactions": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/interactions",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/interactions/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/interactions/snapshot_run/final.xml",
+  "n_cells": 966,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 180.0,
+   "SVG interval": 180.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "resource",
+    "D": 100000.0,
+    "decay": 0.1,
+    "dirichlet": false
+   },
+   {
+    "name": "toxin",
+    "D": 100.0,
+    "decay": 0.1,
+    "dirichlet": false
+   },
+   {
+    "name": "quorum",
+    "D": 1000.0,
+    "decay": 0.1,
+    "dirichlet": false
+   },
+   {
+    "name": "pro-inflammatory",
+    "D": 1000.0,
+    "decay": 0.01,
+    "dirichlet": false
+   },
+   {
+    "name": "debris",
+    "D": 1000.0,
+    "decay": 0.1,
+    "dirichlet": false
+   }
+  ],
+  "types": [
+   {
+    "name": "bacteria",
+    "volume": 500.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     30.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     100.0,
+     1.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "blood vessel",
+    "volume": 2494.0,
+    "secretion": [
+     1000.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "stem",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "differentiated",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "macrophage",
+    "volume": 3000.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     5.0,
+     0.0,
+     0.0,
+     0.0,
+     5.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "CD8+ T cell",
+    "volume": 3000.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     5.0,
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "neutrophil",
+    "volume": 1000.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     5.0,
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "resource",
+      "r": 2.5,
+      "lambda_dt": 0.001
+     },
+     {
+      "name": "toxin",
+      "r": 0.0025,
+      "lambda_dt": 0.001
+     },
+     {
+      "name": "quorum",
+      "r": 0.025,
+      "lambda_dt": 0.001
+     },
+     {
+      "name": "pro-inflammatory",
+      "r": 0.025,
+      "lambda_dt": 0.0001
+     },
+     {
+      "name": "debris",
+      "r": 0.025,
+      "lambda_dt": 0.001
+     }
+    ],
+    "cells": [
+     {
+      "name": "bacteria",
+      "nu": 0.0625,
+      "k": 1.875,
+      "k_dt": 0.01875
+     },
+     {
+      "name": "blood vessel",
+      "nu": 0.31175,
+      "k": 311.75,
+      "k_dt": 3.1175
+     },
+     {
+      "name": "stem",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.0031175000000000005
+     },
+     {
+      "name": "differentiated",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.375,
+      "k": 1.875,
+      "k_dt": 0.01875
+     },
+     {
+      "name": "CD8+ T cell",
+      "nu": 0.375,
+      "k": 1.875,
+      "k_dt": 0.01875
+     },
+     {
+      "name": "neutrophil",
+      "nu": 0.125,
+      "k": 0.625,
+      "k_dt": 0.00625
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "resource",
+      "r": 5.0,
+      "lambda_dt": 0.002
+     },
+     {
+      "name": "toxin",
+      "r": 0.005,
+      "lambda_dt": 0.002
+     },
+     {
+      "name": "quorum",
+      "r": 0.05,
+      "lambda_dt": 0.002
+     },
+     {
+      "name": "pro-inflammatory",
+      "r": 0.05,
+      "lambda_dt": 0.0002
+     },
+     {
+      "name": "debris",
+      "r": 0.05,
+      "lambda_dt": 0.002
+     }
+    ],
+    "cells": [
+     {
+      "name": "bacteria",
+      "nu": 0.0625,
+      "k": 1.875,
+      "k_dt": 0.0375
+     },
+     {
+      "name": "blood vessel",
+      "nu": 0.31175,
+      "k": 311.75,
+      "k_dt": 6.235
+     },
+     {
+      "name": "stem",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.006235000000000001
+     },
+     {
+      "name": "differentiated",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.375,
+      "k": 1.875,
+      "k_dt": 0.0375
+     },
+     {
+      "name": "CD8+ T cell",
+      "nu": 0.375,
+      "k": 1.875,
+      "k_dt": 0.0375
+     },
+     {
+      "name": "neutrophil",
+      "nu": 0.125,
+      "k": 0.625,
+      "k_dt": 0.0125
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "resource",
+      "r": 6.25,
+      "lambda_dt": 0.0025000000000000005
+     },
+     {
+      "name": "toxin",
+      "r": 0.00625,
+      "lambda_dt": 0.0025000000000000005
+     },
+     {
+      "name": "quorum",
+      "r": 0.0625,
+      "lambda_dt": 0.0025000000000000005
+     },
+     {
+      "name": "pro-inflammatory",
+      "r": 0.0625,
+      "lambda_dt": 0.00025
+     },
+     {
+      "name": "debris",
+      "r": 0.0625,
+      "lambda_dt": 0.0025000000000000005
+     }
+    ],
+    "cells": [
+     {
+      "name": "bacteria",
+      "nu": 0.0625,
+      "k": 1.875,
+      "k_dt": 0.046875
+     },
+     {
+      "name": "blood vessel",
+      "nu": 0.31175,
+      "k": 311.75,
+      "k_dt": 7.79375
+     },
+     {
+      "name": "stem",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.007793750000000001
+     },
+     {
+      "name": "differentiated",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.375,
+      "k": 1.875,
+      "k_dt": 0.046875
+     },
+     {
+      "name": "CD8+ T cell",
+      "nu": 0.375,
+      "k": 1.875,
+      "k_dt": 0.046875
+     },
+     {
+      "name": "neutrophil",
+      "nu": 0.125,
+      "k": 0.625,
+      "k_dt": 0.015625
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "resource",
+      "r": 12.5,
+      "lambda_dt": 0.005000000000000001
+     },
+     {
+      "name": "toxin",
+      "r": 0.0125,
+      "lambda_dt": 0.005000000000000001
+     },
+     {
+      "name": "quorum",
+      "r": 0.125,
+      "lambda_dt": 0.005000000000000001
+     },
+     {
+      "name": "pro-inflammatory",
+      "r": 0.125,
+      "lambda_dt": 0.0005
+     },
+     {
+      "name": "debris",
+      "r": 0.125,
+      "lambda_dt": 0.005000000000000001
+     }
+    ],
+    "cells": [
+     {
+      "name": "bacteria",
+      "nu": 0.0625,
+      "k": 1.875,
+      "k_dt": 0.09375
+     },
+     {
+      "name": "blood vessel",
+      "nu": 0.31175,
+      "k": 311.75,
+      "k_dt": 15.5875
+     },
+     {
+      "name": "stem",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.015587500000000002
+     },
+     {
+      "name": "differentiated",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.375,
+      "k": 1.875,
+      "k_dt": 0.09375
+     },
+     {
+      "name": "CD8+ T cell",
+      "nu": 0.375,
+      "k": 1.875,
+      "k_dt": 0.09375
+     },
+     {
+      "name": "neutrophil",
+      "nu": 0.125,
+      "k": 0.625,
+      "k_dt": 0.03125
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "resource",
+      "r": 25.0,
+      "lambda_dt": 0.010000000000000002
+     },
+     {
+      "name": "toxin",
+      "r": 0.025,
+      "lambda_dt": 0.010000000000000002
+     },
+     {
+      "name": "quorum",
+      "r": 0.25,
+      "lambda_dt": 0.010000000000000002
+     },
+     {
+      "name": "pro-inflammatory",
+      "r": 0.25,
+      "lambda_dt": 0.001
+     },
+     {
+      "name": "debris",
+      "r": 0.25,
+      "lambda_dt": 0.010000000000000002
+     }
+    ],
+    "cells": [
+     {
+      "name": "bacteria",
+      "nu": 0.0625,
+      "k": 1.875,
+      "k_dt": 0.1875
+     },
+     {
+      "name": "blood vessel",
+      "nu": 0.31175,
+      "k": 311.75,
+      "k_dt": 31.175
+     },
+     {
+      "name": "stem",
+      "nu": 0.31175,
+      "k": 0.31175,
+      "k_dt": 0.031175000000000005
+     },
+     {
+      "name": "differentiated",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.375,
+      "k": 1.875,
+      "k_dt": 0.1875
+     },
+     {
+      "name": "CD8+ T cell",
+      "nu": 0.375,
+      "k": 1.875,
+      "k_dt": 0.1875
+     },
+     {
+      "name": "neutrophil",
+      "nu": 0.125,
+      "k": 0.625,
+      "k_dt": 0.0625
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.027132828607845088
+  },
+  "threshold": 0.30935185366766055,
+  "e_project": 0.30935185366766055,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.30935185366766055,
+    "e_by_substrate": {
+     "resource": 0.30935185366766055,
+     "toxin": 0.004545952030534285,
+     "quorum": 0.025366781813636347,
+     "pro-inflammatory": 0.0069935509848636015,
+     "debris": 0.025905521591198084
+    },
+    "min_rel": 0.0,
+    "seconds": 0.170673472,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.471315487473316,
+    "e_by_substrate": {
+     "resource": 0.471315487473316,
+     "toxin": 0.009095495571457102,
+     "quorum": 0.05088476208430491,
+     "pro-inflammatory": 0.01394886020132119,
+     "debris": 0.052019325113504884
+    },
+    "min_rel": 0.0,
+    "seconds": 0.091491015,
+    "speed": 1.8654670297405707,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.52781127789203,
+    "e_by_substrate": {
+     "resource": 0.52781127789203,
+     "toxin": 0.011371618121627678,
+     "quorum": 0.06369734212249153,
+     "pro-inflammatory": 0.01740989660127184,
+     "debris": 0.06514874659791778
+    },
+    "min_rel": 0.0,
+    "seconds": 0.070088753,
+    "speed": 2.4351049875291686,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.6913411504216391,
+    "e_by_substrate": {
+     "resource": 0.6913411504216391,
+     "toxin": 0.022765580999139504,
+     "quorum": 0.12824496110597397,
+     "pro-inflammatory": 0.0345159383481059,
+     "debris": 0.1314334673948529
+    },
+    "min_rel": 0.0,
+    "seconds": 0.034336282,
+    "speed": 4.970645103625372,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.8107316879581904,
+    "e_by_substrate": {
+     "resource": 0.8107316879581904,
+     "toxin": 0.04561872782764973,
+     "quorum": 0.2593638653024409,
+     "pro-inflammatory": 0.06751667488106844,
+     "debris": 0.2665305126806779
+    },
+    "min_rel": 0.0,
+    "seconds": 0.018179474,
+    "speed": 9.388251387251357,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.262946612084633,
+    "e_by_substrate": {
+     "resource": 0.262946612084633,
+     "toxin": 0.0017791780314779845,
+     "quorum": 0.010480804379091714,
+     "pro-inflammatory": 0.002694810031370751,
+     "debris": 0.010751906873624368
+    },
+    "min_rel": 0.0,
+    "seconds": 0.205249752,
+    "speed": 0.831540454187735,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.43014889659555533,
+    "e_by_substrate": {
+     "resource": 0.43014889659555533,
+     "toxin": 0.003562019885025773,
+     "quorum": 0.021112851581112816,
+     "pro-inflammatory": 0.005470920321617074,
+     "debris": 0.02172262345398594
+    },
+    "min_rel": 0.0,
+    "seconds": 0.124067151,
+    "speed": 1.3756539956333809,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.486461236581525,
+    "e_by_substrate": {
+     "resource": 0.486461236581525,
+     "toxin": 0.004454818748239657,
+     "quorum": 0.026482481737487094,
+     "pro-inflammatory": 0.006886896705774865,
+     "debris": 0.0272841536035636
+    },
+    "min_rel": 0.0,
+    "seconds": 0.103593067,
+    "speed": 1.6475375905223464,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.6503588130457025,
+    "e_by_substrate": {
+     "resource": 0.6503588130457025,
+     "toxin": 0.008932435393995337,
+     "quorum": 0.05381551808359909,
+     "pro-inflammatory": 0.014206440359164692,
+     "debris": 0.05576192027450219
+    },
+    "min_rel": 0.0,
+    "seconds": 0.054582746,
+    "speed": 3.126875881253757,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.7821226667135251,
+    "e_by_substrate": {
+     "resource": 0.7821226667135251,
+     "toxin": 0.017954257176018645,
+     "quorum": 0.11050609334723693,
+     "pro-inflammatory": 0.029738950276273022,
+     "debris": 0.11537456328216686
+    },
+    "min_rel": 0.0,
+    "seconds": 0.026515372,
+    "speed": 6.43677456231804,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 6.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 12.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 25)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": 0.01,
+   "cn_adi": null
+  },
+  "wall_s": 1.363243579864502,
+  "snapshot_time": 842
+ },
+ "mechano": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/mechano",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/mechano/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/mechano/snapshot_run/final.xml",
+  "n_cells": 605,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 60.0,
+   "SVG interval": 60.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "substrate",
+    "D": 100000.0,
+    "decay": 10.0,
+    "dirichlet": false
+   }
+  ],
+  "types": [
+   {
+    "name": "cancer",
+    "volume": 2494.0,
+    "secretion": [
+     0.0
+    ],
+    "uptake": [
+     0.0
+    ],
+    "export": [
+     0.0
+    ]
+   },
+   {
+    "name": "BM",
+    "volume": 2494.0,
+    "secretion": [
+     0.0
+    ],
+    "uptake": [
+     0.0
+    ],
+    "export": [
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 2.5,
+      "lambda_dt": 0.1
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "BM",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 5.0,
+      "lambda_dt": 0.2
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "BM",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 6.25,
+      "lambda_dt": 0.25
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "BM",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 12.5,
+      "lambda_dt": 0.5
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "BM",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 25.0,
+      "lambda_dt": 1.0
+     }
+    ],
+    "cells": [
+     {
+      "name": "cancer",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "BM",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.0
+  },
+  "threshold": 0.0001,
+  "e_project": 0.0,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.051688999,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.02608718,
+    "speed": 1.9813946543857939,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.018078993,
+    "speed": 2.8590640529591442,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.01046621,
+    "speed": 4.938654871247567,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.005035794,
+    "speed": 10.264319588926792,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.05672849,
+    "speed": 0.9111647251671955,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.032859774,
+    "speed": 1.573017483321705,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.028207548,
+    "speed": 1.8324527534261397,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.016532294,
+    "speed": 3.1265472898074522,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.008294972,
+    "speed": 6.231365096832153,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 6.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 12.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 25)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.1,
+   "exp_strang": 0.1,
+   "cn_adi": null
+  },
+  "wall_s": 0.3792121410369873,
+  "snapshot_time": 472
+ },
+ "physimess": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/physimess",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/physimess/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/physimess/snapshot_run/final.xml",
+  "n_cells": 1931,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 360.0,
+   "SVG interval": 360.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "nutrient",
+    "D": 100.0,
+    "decay": 0.1,
+    "dirichlet": false
+   }
+  ],
+  "types": [
+   {
+    "name": "cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0
+    ],
+    "uptake": [
+     0.0
+    ],
+    "export": [
+     0.0
+    ]
+   },
+   {
+    "name": "ecm",
+    "volume": 2494.0,
+    "secretion": [
+     0.0
+    ],
+    "uptake": [
+     0.0
+    ],
+    "export": [
+     0.0
+    ]
+   },
+   {
+    "name": "attractant",
+    "volume": 2494.0,
+    "secretion": [
+     10.0
+    ],
+    "uptake": [
+     0.0
+    ],
+    "export": [
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "nutrient",
+      "r": 0.0025,
+      "lambda_dt": 0.001
+     }
+    ],
+    "cells": [
+     {
+      "name": "cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "ecm",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "attractant",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "nutrient",
+      "r": 0.005,
+      "lambda_dt": 0.002
+     }
+    ],
+    "cells": [
+     {
+      "name": "cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "ecm",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "attractant",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "nutrient",
+      "r": 0.00625,
+      "lambda_dt": 0.0025000000000000005
+     }
+    ],
+    "cells": [
+     {
+      "name": "cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "ecm",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "attractant",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "nutrient",
+      "r": 0.0125,
+      "lambda_dt": 0.005000000000000001
+     }
+    ],
+    "cells": [
+     {
+      "name": "cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "ecm",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "attractant",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "nutrient",
+      "r": 0.025,
+      "lambda_dt": 0.010000000000000002
+     }
+    ],
+    "cells": [
+     {
+      "name": "cell",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "ecm",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     },
+     {
+      "name": "attractant",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 3.7498369212241915e-05
+  },
+  "threshold": 0.00037494424679983626,
+  "e_project": 0.00037494424679983626,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.00037494424679983626,
+    "e_by_substrate": {
+     "nutrient": 0.00037494424679983626
+    },
+    "min_rel": 0.0,
+    "seconds": 0.183611457,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0007497802457155099,
+    "e_by_substrate": {
+     "nutrient": 0.0007497802457155099
+    },
+    "min_rel": 0.0,
+    "seconds": 0.097485338,
+    "speed": 1.8834776671749345,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.0009371572647627265,
+    "e_by_substrate": {
+     "nutrient": 0.0009371572647627265
+    },
+    "min_rel": 0.0,
+    "seconds": 0.063398957,
+    "speed": 2.896127407900417,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.0018736328339893596,
+    "e_by_substrate": {
+     "nutrient": 0.0018736328339893596
+    },
+    "min_rel": 0.0,
+    "seconds": 0.032640922,
+    "speed": 5.625192113139451,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.003744538947526202,
+    "e_by_substrate": {
+     "nutrient": 0.003744538947526202
+    },
+    "min_rel": 0.0,
+    "seconds": 0.016899761,
+    "speed": 10.86473690367574,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.00037494424679983626,
+    "e_by_substrate": {
+     "nutrient": 0.00037494424679983626
+    },
+    "min_rel": 0.0,
+    "seconds": 0.298234279,
+    "speed": 0.6156618133088585,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0007497802457155099,
+    "e_by_substrate": {
+     "nutrient": 0.0007497802457155099
+    },
+    "min_rel": 0.0,
+    "seconds": 0.167142533,
+    "speed": 1.0985322150167485,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.0009371572647627265,
+    "e_by_substrate": {
+     "nutrient": 0.0009371572647627265
+    },
+    "min_rel": 0.0,
+    "seconds": 0.138152486,
+    "speed": 1.3290492434569727,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.0018736328339893596,
+    "e_by_substrate": {
+     "nutrient": 0.0018736328339893596
+    },
+    "min_rel": 0.0,
+    "seconds": 0.071649432,
+    "speed": 2.5626366026181477,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.003744538947526202,
+    "e_by_substrate": {
+     "nutrient": 0.003744538947526202
+    },
+    "min_rel": 0.0,
+    "seconds": 0.03464587,
+    "speed": 5.299663625130499,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [],
+    "e": 3.2329224349584106e-08,
+    "e_by_substrate": {
+     "nutrient": 3.2329224349584106e-08
+    },
+    "min_rel": 0.0,
+    "seconds": 0.289031759,
+    "speed": 0.6352639503536357,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [],
+    "e": 1.2607877974307637e-07,
+    "e_by_substrate": {
+     "nutrient": 1.2607877974307637e-07
+    },
+    "min_rel": 0.0,
+    "seconds": 0.139011016,
+    "speed": 1.3208410547837448,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [],
+    "e": 1.9639171700175384e-07,
+    "e_by_substrate": {
+     "nutrient": 1.9639171700175384e-07
+    },
+    "min_rel": 0.0,
+    "seconds": 0.136720697,
+    "speed": 1.3429675318287764,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [],
+    "e": 7.823294582418035e-07,
+    "e_by_substrate": {
+     "nutrient": 7.823294582418035e-07
+    },
+    "min_rel": 0.0,
+    "seconds": 0.064764091,
+    "speed": 2.835081202637431,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [],
+    "e": 3.126085808430521e-06,
+    "e_by_substrate": {
+     "nutrient": 3.126085808430521e-06
+    },
+    "min_rel": 0.0,
+    "seconds": 0.035988684,
+    "speed": 5.10192195413425,
+    "step3": true
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": 0.01,
+   "cn_adi": 0.1
+  },
+  "wall_s": 1.5536434650421143,
+  "snapshot_time": 8
+ },
+ "pred_prey_farmer": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/pred_prey_farmer",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/pred_prey_farmer/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/pred_prey_farmer/snapshot_run/final.xml",
+  "n_cells": 105,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 60.0,
+   "SVG interval": 15.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "food",
+    "D": 100.0,
+    "decay": 0.0,
+    "dirichlet": false
+   },
+   {
+    "name": "prey signal",
+    "D": 1000.0,
+    "decay": 0.1,
+    "dirichlet": true
+   },
+   {
+    "name": "predator signal",
+    "D": 1000.0,
+    "decay": 0.1,
+    "dirichlet": true
+   }
+  ],
+  "types": [
+   {
+    "name": "farmer",
+    "volume": 2494.0,
+    "secretion": [
+     100.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "prey",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "uptake": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "predator",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     10.0
+    ],
+    "uptake": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "food",
+      "r": 0.0025,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "prey signal",
+      "r": 0.025,
+      "lambda_dt": 0.001
+     },
+     {
+      "name": "predator signal",
+      "r": 0.025,
+      "lambda_dt": 0.001
+     }
+    ],
+    "cells": [
+     {
+      "name": "farmer",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "prey",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "predator",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "food",
+      "r": 0.005,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "prey signal",
+      "r": 0.05,
+      "lambda_dt": 0.002
+     },
+     {
+      "name": "predator signal",
+      "r": 0.05,
+      "lambda_dt": 0.002
+     }
+    ],
+    "cells": [
+     {
+      "name": "farmer",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.6235
+     },
+     {
+      "name": "prey",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "predator",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "food",
+      "r": 0.00625,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "prey signal",
+      "r": 0.0625,
+      "lambda_dt": 0.0025000000000000005
+     },
+     {
+      "name": "predator signal",
+      "r": 0.0625,
+      "lambda_dt": 0.0025000000000000005
+     }
+    ],
+    "cells": [
+     {
+      "name": "farmer",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.7793750000000002
+     },
+     {
+      "name": "prey",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "predator",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "food",
+      "r": 0.0125,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "prey signal",
+      "r": 0.125,
+      "lambda_dt": 0.005000000000000001
+     },
+     {
+      "name": "predator signal",
+      "r": 0.125,
+      "lambda_dt": 0.005000000000000001
+     }
+    ],
+    "cells": [
+     {
+      "name": "farmer",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 1.5587500000000003
+     },
+     {
+      "name": "prey",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "predator",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "food",
+      "r": 0.025,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "prey signal",
+      "r": 0.25,
+      "lambda_dt": 0.010000000000000002
+     },
+     {
+      "name": "predator signal",
+      "r": 0.25,
+      "lambda_dt": 0.010000000000000002
+     }
+    ],
+    "cells": [
+     {
+      "name": "farmer",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 3.1175000000000006
+     },
+     {
+      "name": "prey",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "predator",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.000842468349186753
+  },
+  "threshold": 0.01718386340970715,
+  "e_project": 0.01718386340970715,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.01718386340970715,
+    "e_by_substrate": {
+     "food": 0.0027993256354947576,
+     "prey signal": 0.015486862068536193,
+     "predator signal": 0.01718386340970715
+    },
+    "min_rel": 0.0,
+    "seconds": 0.086369166,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.03372501331865653,
+    "e_by_substrate": {
+     "food": 0.005584609155359315,
+     "prey signal": 0.030381512200152613,
+     "predator signal": 0.03372501331865653
+    },
+    "min_rel": 0.0,
+    "seconds": 0.044141319,
+    "speed": 1.9566512273908263,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.04176288782527435,
+    "e_by_substrate": {
+     "food": 0.00697168015198962,
+     "prey signal": 0.03761412462782865,
+     "predator signal": 0.04176288782527435
+    },
+    "min_rel": 0.0,
+    "seconds": 0.032948397,
+    "speed": 2.621346525598802,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.07974135190952548,
+    "e_by_substrate": {
+     "food": 0.013851850446979744,
+     "prey signal": 0.07174988603793694,
+     "predator signal": 0.07974135190952548
+    },
+    "min_rel": 0.0,
+    "seconds": 0.015450615,
+    "speed": 5.590014766402502,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.14581503106093052,
+    "e_by_substrate": {
+     "food": 0.02734141400377395,
+     "prey signal": 0.1310499990983816,
+     "predator signal": 0.14581503106093052
+    },
+    "min_rel": 0.0,
+    "seconds": 0.00749403,
+    "speed": 11.52506274994896,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.008385607141818416,
+    "e_by_substrate": {
+     "food": 0.00095110841735522,
+     "prey signal": 0.008385607141818416,
+     "predator signal": 0.007567494041282354
+    },
+    "min_rel": 0.0,
+    "seconds": 0.083010492,
+    "speed": 1.0404608371674269,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.016663936031847175,
+    "e_by_substrate": {
+     "food": 0.001984967551306803,
+     "prey signal": 0.016663936031847175,
+     "predator signal": 0.015491752024177186
+    },
+    "min_rel": 0.0,
+    "seconds": 0.041404379,
+    "speed": 2.085991097704907,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.020762639659804107,
+    "e_by_substrate": {
+     "food": 0.0025320912126466097,
+     "prey signal": 0.020762639659804107,
+     "predator signal": 0.01957845121394365
+    },
+    "min_rel": 0.0,
+    "seconds": 0.032651732,
+    "speed": 2.6451633867385653,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.041357482422805264,
+    "e_by_substrate": {
+     "food": 0.005561944729994587,
+     "prey signal": 0.0412359210892595,
+     "predator signal": 0.041357482422805264
+    },
+    "min_rel": 0.0,
+    "seconds": 0.016187993,
+    "speed": 5.33538444203676,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.09301739951567625,
+    "e_by_substrate": {
+     "food": 0.013262904382175382,
+     "prey signal": 0.08154594132290197,
+     "predator signal": 0.09301739951567625
+    },
+    "min_rel": 0.0,
+    "seconds": 0.008321648,
+    "speed": 10.378853563621053,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.0013968837692223354,
+    "e_by_substrate": {
+     "food": 0.0006961616178888569,
+     "prey signal": 0.0013968837692223354,
+     "predator signal": 0.0006257305274984049
+    },
+    "min_rel": 0.0,
+    "seconds": 0.075739086,
+    "speed": 1.1403513108146037,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.002880061574239041,
+    "e_by_substrate": {
+     "food": 0.0013055979692524345,
+     "prey signal": 0.002880061574239041,
+     "predator signal": 0.002004362139032426
+    },
+    "min_rel": 0.0,
+    "seconds": 0.043206619,
+    "speed": 1.9989799711011869,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.0036531866262112405,
+    "e_by_substrate": {
+     "food": 0.0015794101917400369,
+     "prey signal": 0.0036531866262112405,
+     "predator signal": 0.003040397729658386
+    },
+    "min_rel": 0.0,
+    "seconds": 0.035447319,
+    "speed": 2.4365500251231977,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.011347060298448253,
+    "e_by_substrate": {
+     "food": 0.0030981205474595844,
+     "prey signal": 0.007830121996329487,
+     "predator signal": 0.011347060298448253
+    },
+    "min_rel": 0.0,
+    "seconds": 0.019134529,
+    "speed": 4.513785837111538,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.042197426436165315,
+    "e_by_substrate": {
+     "food": 0.008579747370925771,
+     "prey signal": 0.02075514256542259,
+     "predator signal": 0.042197426436165315
+    },
+    "min_rel": 0.0,
+    "seconds": 0.009621131,
+    "speed": 8.977028376393585,
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": 0.02,
+   "cn_adi": 0.05
+  },
+  "wall_s": 0.6277856826782227,
+  "snapshot_time": 1319
+ },
+ "rules_sample": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/rules_sample",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/rules_sample/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/rules_sample/snapshot_run/final.xml",
+  "n_cells": 1299,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 60.0,
+   "SVG interval": 60.0
+  },
+  "rules_file": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/rules_sample/config/cell_rules.csv",
+  "n_rules": 27,
+  "substrates": [
+   {
+    "name": "oxygen",
+    "D": 100000.0,
+    "decay": 0.1,
+    "dirichlet": true
+   },
+   {
+    "name": "apoptotic debris",
+    "D": 1.0,
+    "decay": 0.0,
+    "dirichlet": false
+   },
+   {
+    "name": "necrotic debris",
+    "D": 1.0,
+    "decay": 0.0,
+    "dirichlet": false
+   },
+   {
+    "name": "pro-inflammatory factor",
+    "D": 10000.0,
+    "decay": 1.0,
+    "dirichlet": false
+   },
+   {
+    "name": "anti-inflammatory factor",
+    "D": 10000.0,
+    "decay": 1.0,
+    "dirichlet": false
+   }
+  ],
+  "types": [
+   {
+    "name": "malignant epithelial cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.017,
+     0.017,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "M0 macrophage",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     1.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "M1 macrophage",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     100.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     1.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "M2 macrophage",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     100.0
+    ],
+    "uptake": [
+     10.0,
+     1.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "effector T cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "exhausted T cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     1.0,
+     1.0,
+     0.1,
+     0.1
+    ],
+    "export": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 2.5,
+      "lambda_dt": 0.001
+     },
+     {
+      "name": "apoptotic debris",
+      "r": 2.5e-05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "necrotic debris",
+      "r": 2.5e-05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "pro-inflammatory factor",
+      "r": 0.25,
+      "lambda_dt": 0.01
+     },
+     {
+      "name": "anti-inflammatory factor",
+      "r": 0.25,
+      "lambda_dt": 0.01
+     }
+    ],
+    "cells": [
+     {
+      "name": "malignant epithelial cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "M0 macrophage",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "M1 macrophage",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "M2 macrophage",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "effector T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "exhausted T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 5.0,
+      "lambda_dt": 0.002
+     },
+     {
+      "name": "apoptotic debris",
+      "r": 5e-05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "necrotic debris",
+      "r": 5e-05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "pro-inflammatory factor",
+      "r": 0.5,
+      "lambda_dt": 0.02
+     },
+     {
+      "name": "anti-inflammatory factor",
+      "r": 0.5,
+      "lambda_dt": 0.02
+     }
+    ],
+    "cells": [
+     {
+      "name": "malignant epithelial cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "M0 macrophage",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "M1 macrophage",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.6235
+     },
+     {
+      "name": "M2 macrophage",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.6235
+     },
+     {
+      "name": "effector T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "exhausted T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 6.25,
+      "lambda_dt": 0.0025000000000000005
+     },
+     {
+      "name": "apoptotic debris",
+      "r": 6.25e-05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "necrotic debris",
+      "r": 6.25e-05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "pro-inflammatory factor",
+      "r": 0.625,
+      "lambda_dt": 0.025
+     },
+     {
+      "name": "anti-inflammatory factor",
+      "r": 0.625,
+      "lambda_dt": 0.025
+     }
+    ],
+    "cells": [
+     {
+      "name": "malignant epithelial cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "M0 macrophage",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "M1 macrophage",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.7793750000000002
+     },
+     {
+      "name": "M2 macrophage",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 0.7793750000000002
+     },
+     {
+      "name": "effector T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "exhausted T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 12.5,
+      "lambda_dt": 0.005000000000000001
+     },
+     {
+      "name": "apoptotic debris",
+      "r": 0.000125,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "necrotic debris",
+      "r": 0.000125,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "pro-inflammatory factor",
+      "r": 1.25,
+      "lambda_dt": 0.05
+     },
+     {
+      "name": "anti-inflammatory factor",
+      "r": 1.25,
+      "lambda_dt": 0.05
+     }
+    ],
+    "cells": [
+     {
+      "name": "malignant epithelial cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "M0 macrophage",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "M1 macrophage",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 1.5587500000000003
+     },
+     {
+      "name": "M2 macrophage",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 1.5587500000000003
+     },
+     {
+      "name": "effector T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "exhausted T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "oxygen",
+      "r": 25.0,
+      "lambda_dt": 0.010000000000000002
+     },
+     {
+      "name": "apoptotic debris",
+      "r": 0.00025,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "necrotic debris",
+      "r": 0.00025,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "pro-inflammatory factor",
+      "r": 2.5,
+      "lambda_dt": 0.1
+     },
+     {
+      "name": "anti-inflammatory factor",
+      "r": 2.5,
+      "lambda_dt": 0.1
+     }
+    ],
+    "cells": [
+     {
+      "name": "malignant epithelial cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "M0 macrophage",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "M1 macrophage",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 3.1175000000000006
+     },
+     {
+      "name": "M2 macrophage",
+      "nu": 0.31175,
+      "k": 31.175000000000004,
+      "k_dt": 3.1175000000000006
+     },
+     {
+      "name": "effector T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "exhausted T cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.01135078106171985
+  },
+  "threshold": 0.2013464008099963,
+  "e_project": 0.2013464008099963,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.2013464008099963,
+    "e_by_substrate": {
+     "oxygen": 0.0997031960526071,
+     "apoptotic debris": 1.1163793634898105e-05,
+     "necrotic debris": 9.758655994897766e-05,
+     "pro-inflammatory factor": 0.2013464008099963
+    },
+    "min_rel": 0.0,
+    "seconds": 0.21312044,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.35581408579332985,
+    "e_by_substrate": {
+     "oxygen": 0.17286362206441747,
+     "apoptotic debris": 2.2326869468137864e-05,
+     "necrotic debris": 0.00019515252731505217,
+     "pro-inflammatory factor": 0.35581408579332985
+    },
+    "min_rel": 0.0,
+    "seconds": 0.110809825,
+    "speed": 1.9232991298379905,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.4197471629179891,
+    "e_by_substrate": {
+     "oxygen": 0.20294499162915142,
+     "apoptotic debris": 2.790813855749795e-05,
+     "necrotic debris": 0.00024392782440356084,
+     "pro-inflammatory factor": 0.4197471629179891
+    },
+    "min_rel": 0.0,
+    "seconds": 0.083622407,
+    "speed": 2.5486044667429866,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.6569391908741766,
+    "e_by_substrate": {
+     "oxygen": 0.31432008876757056,
+     "apoptotic debris": 5.581179213287321e-05,
+     "necrotic debris": 0.00048772721882814514,
+     "pro-inflammatory factor": 0.6569391908741766
+    },
+    "min_rel": 0.0,
+    "seconds": 0.040724792,
+    "speed": 5.233186703568676,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.9060083514179256,
+    "e_by_substrate": {
+     "oxygen": 0.45181083443995884,
+     "apoptotic debris": 0.00011160564475651815,
+     "necrotic debris": 0.0009749383153453587,
+     "pro-inflammatory factor": 0.9060083514179256
+    },
+    "min_rel": 0.0,
+    "seconds": 0.02111344,
+    "speed": 10.09406520207034,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.10675894697955488,
+    "e_by_substrate": {
+     "oxygen": 0.1004934388031149,
+     "apoptotic debris": 3.716857587472306e-06,
+     "necrotic debris": 2.4893336242964695e-05,
+     "pro-inflammatory factor": 0.10675894697955488
+    },
+    "min_rel": 0.0,
+    "seconds": 0.245970879,
+    "speed": 0.8664458201980894,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.2288408384188958,
+    "e_by_substrate": {
+     "oxygen": 0.1749757065412024,
+     "apoptotic debris": 7.4335748859357975e-06,
+     "necrotic debris": 4.979980328065392e-05,
+     "pro-inflammatory factor": 0.2288408384188958
+    },
+    "min_rel": 0.0,
+    "seconds": 0.146340014,
+    "speed": 1.4563374307180263,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.2915327253021836,
+    "e_by_substrate": {
+     "oxygen": 0.20579947836631013,
+     "apoptotic debris": 9.291875160894511e-06,
+     "necrotic debris": 6.225801111228454e-05,
+     "pro-inflammatory factor": 0.2915327253021836
+    },
+    "min_rel": 0.0,
+    "seconds": 0.120517747,
+    "speed": 1.7683739142584536,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.5876949839088536,
+    "e_by_substrate": {
+     "oxygen": 0.32097128427007726,
+     "apoptotic debris": 1.8582792657369564e-05,
+     "necrotic debris": 0.0001245988017115465,
+     "pro-inflammatory factor": 0.5876949839088536
+    },
+    "min_rel": 0.0,
+    "seconds": 0.064469272,
+    "speed": 3.305767746221797,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.9959996108982865,
+    "e_by_substrate": {
+     "oxygen": 0.4537689890568723,
+     "apoptotic debris": 3.716170463621198e-05,
+     "necrotic debris": 0.0002495292234387778,
+     "pro-inflammatory factor": 0.9959996108982865
+    },
+    "min_rel": 0.0,
+    "seconds": 0.030935621,
+    "speed": 6.889159910512221,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 6.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 12.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 25)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": 0.01,
+   "cn_adi": null
+  },
+  "wall_s": 1.8043842315673828,
+  "snapshot_time": 232
+ },
+ "template": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/template",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/template/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/template/snapshot_run/final.xml",
+  "n_cells": 11,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 60.0,
+   "SVG interval": 60.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "substrate",
+    "D": 100000.0,
+    "decay": 10.0,
+    "dirichlet": false
+   }
+  ],
+  "types": [
+   {
+    "name": "default",
+    "volume": 2494.0,
+    "secretion": [
+     0.0
+    ],
+    "uptake": [
+     0.0
+    ],
+    "export": [
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 2.5,
+      "lambda_dt": 0.1
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 5.0,
+      "lambda_dt": 0.2
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 6.25,
+      "lambda_dt": 0.25
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 12.5,
+      "lambda_dt": 0.5
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "substrate",
+      "r": 25.0,
+      "lambda_dt": 1.0
+     }
+    ],
+    "cells": [
+     {
+      "name": "default",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.0
+  },
+  "threshold": 0.0001,
+  "e_project": 0.0,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.023874747,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.012213819,
+    "speed": 1.954732340474343,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.009944649,
+    "speed": 2.400763164190109,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.004411302,
+    "speed": 5.412176949118424,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.00236934,
+    "speed": 10.076539036187294,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.024096805,
+    "speed": 0.9907847534144051,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.011675989,
+    "speed": 2.0447729952469125,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.009133547,
+    "speed": 2.6139622427081175,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.004249245,
+    "speed": 5.618585654628059,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 0.0,
+    "e_by_substrate": {},
+    "min_rel": 0.0,
+    "seconds": 0.002563224,
+    "speed": 9.314342796415765,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 6.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 12.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 25)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.1,
+   "exp_strang": 0.1,
+   "cn_adi": null
+  },
+  "wall_s": 0.2008044719696045,
+  "snapshot_time": 1843
+ },
+ "virus_macrophage": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/virus_macrophage",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/virus_macrophage/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/virus_macrophage/snapshot_run/final.xml",
+  "n_cells": 1055,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 60.0,
+   "SVG interval": 10.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "virus",
+    "D": 1000.0,
+    "decay": 0.0,
+    "dirichlet": false
+   },
+   {
+    "name": "interferon",
+    "D": 10000.0,
+    "decay": 1.0,
+    "dirichlet": false
+   }
+  ],
+  "types": [
+   {
+    "name": "epithelial cell",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     10.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "macrophage",
+    "volume": 2494.0,
+    "secretion": [
+     0.0,
+     0.0
+    ],
+    "uptake": [
+     0.0,
+     0.0
+    ],
+    "export": [
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "virus",
+      "r": 0.025,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "interferon",
+      "r": 0.25,
+      "lambda_dt": 0.01
+     }
+    ],
+    "cells": [
+     {
+      "name": "epithelial cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "virus",
+      "r": 0.05,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "interferon",
+      "r": 0.5,
+      "lambda_dt": 0.02
+     }
+    ],
+    "cells": [
+     {
+      "name": "epithelial cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "virus",
+      "r": 0.0625,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "interferon",
+      "r": 0.625,
+      "lambda_dt": 0.025
+     }
+    ],
+    "cells": [
+     {
+      "name": "epithelial cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "virus",
+      "r": 0.125,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "interferon",
+      "r": 1.25,
+      "lambda_dt": 0.05
+     }
+    ],
+    "cells": [
+     {
+      "name": "epithelial cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "virus",
+      "r": 0.25,
+      "lambda_dt": 0.0
+     },
+     {
+      "name": "interferon",
+      "r": 2.5,
+      "lambda_dt": 0.1
+     }
+    ],
+    "cells": [
+     {
+      "name": "epithelial cell",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     },
+     {
+      "name": "macrophage",
+      "nu": 0.31175,
+      "k": 0.0,
+      "k_dt": 0.0
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.010929831993191252
+  },
+  "threshold": 0.2629647279263836,
+  "e_project": 0.2629647279263836,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.2629647279263836,
+    "e_by_substrate": {
+     "interferon": 0.2629647279263836
+    },
+    "min_rel": 0.0,
+    "seconds": 0.132842495,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.5356538097547231,
+    "e_by_substrate": {
+     "interferon": 0.5356538097547231
+    },
+    "min_rel": 0.0,
+    "seconds": 0.063586177,
+    "speed": 2.08917254138427,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.6739684650725057,
+    "e_by_substrate": {
+     "interferon": 0.6739684650725057
+    },
+    "min_rel": 0.0,
+    "seconds": 0.049949603,
+    "speed": 2.659530547219765,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 1.3735637124578777,
+    "e_by_substrate": {
+     "interferon": 1.3735637124578777
+    },
+    "min_rel": 0.0,
+    "seconds": 0.025876672,
+    "speed": 5.133677738775682,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 2.773953781623732,
+    "e_by_substrate": {
+     "interferon": 2.773953781623732
+    },
+    "min_rel": 0.0,
+    "seconds": 0.015398399,
+    "speed": 8.627032914265957,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.11310158013511128,
+    "e_by_substrate": {
+     "interferon": 0.11310158013511128
+    },
+    "min_rel": 0.0,
+    "seconds": 0.175196618,
+    "speed": 0.7582480559071066,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.23582720009829466,
+    "e_by_substrate": {
+     "interferon": 0.23582720009829466
+    },
+    "min_rel": 0.0,
+    "seconds": 0.0972865,
+    "speed": 1.3654771730918474,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.3001111179555318,
+    "e_by_substrate": {
+     "interferon": 0.3001111179555318
+    },
+    "min_rel": 0.0,
+    "seconds": 0.080090267,
+    "speed": 1.6586596596063288,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 0.6352364184311127,
+    "e_by_substrate": {
+     "interferon": 0.6352364184311127
+    },
+    "min_rel": 0.0,
+    "seconds": 0.043926842,
+    "speed": 3.0241758558468645,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 1.3349191994806746,
+    "e_by_substrate": {
+     "interferon": 1.3349191994806746
+    },
+    "min_rel": 0.0,
+    "seconds": 0.020282403,
+    "speed": 6.549642811061392,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [],
+    "e": 0.014365322015006402,
+    "e_by_substrate": {
+     "interferon": 0.014365322015006402
+    },
+    "min_rel": 0.0,
+    "seconds": 0.163504635,
+    "speed": 0.8124692917726767,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [],
+    "e": 0.0567693699716369,
+    "e_by_substrate": {
+     "interferon": 0.0567693699716369
+    },
+    "min_rel": 0.0,
+    "seconds": 0.078289177,
+    "speed": 1.696818131068104,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [],
+    "e": 0.08854837408919147,
+    "e_by_substrate": {
+     "interferon": 0.08854837408919147
+    },
+    "min_rel": 0.0,
+    "seconds": 0.063130471,
+    "speed": 2.1042531901908355,
+    "step3": true
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 1.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": 0.02,
+   "cn_adi": 0.025
+  },
+  "wall_s": 0.9433608055114746,
+  "snapshot_time": 556
+ },
+ "worm": {
+  "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/worm",
+  "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/worm/config/PhysiCell_settings.xml",
+  "cells": "/home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/output/dt_check/samples/worm/snapshot_run/final.xml",
+  "n_cells": 261,
+  "T": 15.0,
+  "two_d": true,
+  "dt_project": 0.01,
+  "times": {
+   "dt_diffusion": 0.01,
+   "dt_mechanics": 0.1,
+   "dt_phenotype": 6.0
+  },
+  "intervals": {
+   "full_data interval": 360.0,
+   "SVG interval": 3.0
+  },
+  "rules_file": null,
+  "n_rules": 0,
+  "substrates": [
+   {
+    "name": "signal",
+    "D": 100000.0,
+    "decay": 10.0,
+    "dirichlet": true
+   }
+  ],
+  "types": [
+   {
+    "name": "worm",
+    "volume": 2494.0,
+    "secretion": [
+     10.0
+    ],
+    "uptake": [
+     0.0
+    ],
+    "export": [
+     0.0
+    ]
+   }
+  ],
+  "indicators": {
+   "0.01": {
+    "substrates": [
+     {
+      "name": "signal",
+      "r": 2.5,
+      "lambda_dt": 0.1
+     }
+    ],
+    "cells": [
+     {
+      "name": "worm",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.031175
+     }
+    ]
+   },
+   "0.02": {
+    "substrates": [
+     {
+      "name": "signal",
+      "r": 5.0,
+      "lambda_dt": 0.2
+     }
+    ],
+    "cells": [
+     {
+      "name": "worm",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.06235
+     }
+    ]
+   },
+   "0.025": {
+    "substrates": [
+     {
+      "name": "signal",
+      "r": 6.25,
+      "lambda_dt": 0.25
+     }
+    ],
+    "cells": [
+     {
+      "name": "worm",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.0779375
+     }
+    ]
+   },
+   "0.05": {
+    "substrates": [
+     {
+      "name": "signal",
+      "r": 12.5,
+      "lambda_dt": 0.5
+     }
+    ],
+    "cells": [
+     {
+      "name": "worm",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.155875
+     }
+    ]
+   },
+   "0.1": {
+    "substrates": [
+     {
+      "name": "signal",
+      "r": 25.0,
+      "lambda_dt": 1.0
+     }
+    ],
+    "cells": [
+     {
+      "name": "worm",
+      "nu": 0.31175,
+      "k": 3.1175,
+      "k_dt": 0.31175
+     }
+    ]
+   }
+  },
+  "reference": {
+   "ref_dt": 0.001,
+   "richardson": true,
+   "error_of_h_run": 0.1355225201963882
+  },
+  "threshold": 1.8910825150571289,
+  "e_project": 1.8910825150571289,
+  "rows": [
+   {
+    "scheme": "default",
+    "dt": 0.01,
+    "step1": [],
+    "e": 1.8910825150571289,
+    "e_by_substrate": {
+     "signal": 1.8910825150571289
+    },
+    "min_rel": 0.0,
+    "seconds": 0.045296741,
+    "speed": 1.0,
+    "step3": true
+   },
+   {
+    "scheme": "default",
+    "dt": 0.02,
+    "step1": [],
+    "e": 2.8041189730875695,
+    "e_by_substrate": {
+     "signal": 2.8041189730875695
+    },
+    "min_rel": 0.0,
+    "seconds": 0.024250067,
+    "speed": 1.8679016845602943,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.025,
+    "step1": [],
+    "e": 3.0917436872165096,
+    "e_by_substrate": {
+     "signal": 3.0917436872165096
+    },
+    "min_rel": 0.0,
+    "seconds": 0.016226278,
+    "speed": 2.7915669261921927,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.05,
+    "step1": [],
+    "e": 3.8298197907364515,
+    "e_by_substrate": {
+     "signal": 3.8298197907364515
+    },
+    "min_rel": 0.0,
+    "seconds": 0.008425214,
+    "speed": 5.376331212477214,
+    "step3": false
+   },
+   {
+    "scheme": "default",
+    "dt": 0.1,
+    "step1": [],
+    "e": 4.25407718740933,
+    "e_by_substrate": {
+     "signal": 4.25407718740933
+    },
+    "min_rel": 0.0,
+    "seconds": 0.004364939,
+    "speed": 10.377405274163053,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.01,
+    "step1": [],
+    "e": 1.2077610195844193,
+    "e_by_substrate": {
+     "signal": 1.2077610195844193
+    },
+    "min_rel": 0.0,
+    "seconds": 0.043674416,
+    "speed": 1.0371458887967728,
+    "step3": true
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.02,
+    "step1": [],
+    "e": 2.0951623016131244,
+    "e_by_substrate": {
+     "signal": 2.0951623016131244
+    },
+    "min_rel": 0.0,
+    "seconds": 0.026006347,
+    "speed": 1.7417571564356964,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.025,
+    "step1": [],
+    "e": 2.4452919626113334,
+    "e_by_substrate": {
+     "signal": 2.4452919626113334
+    },
+    "min_rel": 0.0,
+    "seconds": 0.02115914,
+    "speed": 2.140764747527546,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.05,
+    "step1": [],
+    "e": 3.568884874824336,
+    "e_by_substrate": {
+     "signal": 3.568884874824336
+    },
+    "min_rel": 0.0,
+    "seconds": 0.010463751,
+    "speed": 4.328920002014574,
+    "step3": false
+   },
+   {
+    "scheme": "exp_strang",
+    "dt": 0.1,
+    "step1": [],
+    "e": 4.320671353239944,
+    "e_by_substrate": {
+     "signal": 4.320671353239944
+    },
+    "min_rel": 0.0,
+    "seconds": 0.00525768,
+    "speed": 8.615347643827697,
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.01,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 2.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.02,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.025,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 6.25)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.05,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 12.5)"
+    ],
+    "step3": false
+   },
+   {
+    "scheme": "cn_adi",
+    "dt": 0.1,
+    "step1": [
+     "CN-ADI positivity needs r <= 1 (r = 25)"
+    ],
+    "step3": false
+   }
+  ],
+  "largest_dt": {
+   "default": 0.01,
+   "exp_strang": 0.01,
+   "cn_adi": null
+  },
+  "wall_s": 0.3419477939605713,
+  "snapshot_time": 582
+ }
+}

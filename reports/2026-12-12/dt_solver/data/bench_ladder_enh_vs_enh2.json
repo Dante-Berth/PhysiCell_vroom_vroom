@@ -1,0 +1,85 @@
+{
+  "host": "port-bertin-l",
+  "cores": 20,
+  "steps": 1000,
+  "repeats": 3,
+  "core": 0,
+  "threads_AB": 1,
+  "crashes": [],
+  "same_rewards_A_B": {
+    "A_vs_B": {
+      "identical_prefix": 1000,
+      "max_abs_diff": 0.0
+    },
+    "A_vs_A": {
+      "identical_prefix": 1000,
+      "max_abs_diff": 0.0
+    },
+    "B_vs_B": {
+      "identical_prefix": 1000,
+      "max_abs_diff": 0.0
+    }
+  },
+  "runs": {
+    "A": [
+      {
+        "steps": 1000,
+        "seconds": 55.58423493498594,
+        "level": "A",
+        "n_envs": 1,
+        "steps_per_s": 17.990712675449238
+      },
+      {
+        "steps": 1000,
+        "seconds": 53.85396716897594,
+        "level": "A",
+        "n_envs": 1,
+        "steps_per_s": 18.56873416330371
+      },
+      {
+        "steps": 1000,
+        "seconds": 52.8870126689917,
+        "level": "A",
+        "n_envs": 1,
+        "steps_per_s": 18.908233790000246
+      }
+    ],
+    "B": [
+      {
+        "steps": 1000,
+        "seconds": 53.12599910099743,
+        "level": "B",
+        "n_envs": 1,
+        "steps_per_s": 18.82317541170205
+      },
+      {
+        "steps": 1000,
+        "seconds": 52.57938736398228,
+        "level": "B",
+        "n_envs": 1,
+        "steps_per_s": 19.018859863799328
+      },
+      {
+        "steps": 1000,
+        "seconds": 51.542267914995136,
+        "level": "B",
+        "n_envs": 1,
+        "steps_per_s": 19.401552171689968
+      }
+    ]
+  },
+  "summary": {
+    "A": {
+      "n_envs": 1,
+      "mean": 18.489226876251063,
+      "sd": 0.4638990250394848,
+      "ms_per_step_one_env": 54.08554974705158
+    },
+    "B": {
+      "n_envs": 1,
+      "mean": 19.08119581573045,
+      "sd": 0.2941840364481046,
+      "ms_per_step_one_env": 52.407616884032215
+    }
+  }
+}

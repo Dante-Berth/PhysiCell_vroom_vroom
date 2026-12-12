@@ -1,0 +1,274 @@
+{
+ "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/worm",
+ "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/worm/config/PhysiCell_settings.xml",
+ "cells": "exploration/output/dt_check/samples/worm/snapshot_run/final.xml",
+ "n_cells": 261,
+ "T": 15.0,
+ "two_d": true,
+ "dt_project": 0.01,
+ "times": {
+  "dt_diffusion": 0.01,
+  "dt_mechanics": 0.1,
+  "dt_phenotype": 6.0
+ },
+ "intervals": {
+  "full_data interval": 360.0,
+  "SVG interval": 3.0
+ },
+ "rules_file": null,
+ "n_rules": 0,
+ "substrates": [
+  {
+   "name": "signal",
+   "D": 100000.0,
+   "decay": 10.0,
+   "dirichlet": true
+  }
+ ],
+ "types": [
+  {
+   "name": "worm",
+   "volume": 2494.0,
+   "secretion": [
+    10.0
+   ],
+   "uptake": [
+    0.0
+   ],
+   "export": [
+    0.0
+   ]
+  }
+ ],
+ "indicators": {
+  "0.01": {
+   "substrates": [
+    {
+     "name": "signal",
+     "r": 2.5,
+     "lambda_dt": 0.1
+    }
+   ],
+   "cells": [
+    {
+     "name": "worm",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.031175
+    }
+   ]
+  },
+  "0.02": {
+   "substrates": [
+    {
+     "name": "signal",
+     "r": 5.0,
+     "lambda_dt": 0.2
+    }
+   ],
+   "cells": [
+    {
+     "name": "worm",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.06235
+    }
+   ]
+  },
+  "0.025": {
+   "substrates": [
+    {
+     "name": "signal",
+     "r": 6.25,
+     "lambda_dt": 0.25
+    }
+   ],
+   "cells": [
+    {
+     "name": "worm",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.0779375
+    }
+   ]
+  },
+  "0.05": {
+   "substrates": [
+    {
+     "name": "signal",
+     "r": 12.5,
+     "lambda_dt": 0.5
+    }
+   ],
+   "cells": [
+    {
+     "name": "worm",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.155875
+    }
+   ]
+  },
+  "0.1": {
+   "substrates": [
+    {
+     "name": "signal",
+     "r": 25.0,
+     "lambda_dt": 1.0
+    }
+   ],
+   "cells": [
+    {
+     "name": "worm",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.31175
+    }
+   ]
+  }
+ },
+ "reference": {
+  "ref_dt": 0.0002,
+  "richardson": true,
+  "error_of_h_run": 0.028000047295127832
+ },
+ "threshold": 1.8930958795399289,
+ "e_project": 1.8930958795399289,
+ "rows": [
+  {
+   "scheme": "default",
+   "dt": 0.01,
+   "step1": [],
+   "e": 1.8930958795399289,
+   "e_by_substrate": {
+    "signal": 1.8930958795399289
+   },
+   "min_rel": 0.0,
+   "seconds": 0.040811815,
+   "speed": 1.0,
+   "step3": true
+  },
+  {
+   "scheme": "default",
+   "dt": 0.02,
+   "step1": [],
+   "e": 2.8051325827936684,
+   "e_by_substrate": {
+    "signal": 2.8051325827936684
+   },
+   "min_rel": 0.0,
+   "seconds": 0.032746026,
+   "speed": 1.24631352213548,
+   "step3": false
+  },
+  {
+   "scheme": "default",
+   "dt": 0.025,
+   "step1": [],
+   "e": 3.0924423542066646,
+   "e_by_substrate": {
+    "signal": 3.0924423542066646
+   },
+   "min_rel": 0.0,
+   "seconds": 0.027496072,
+   "speed": 1.4842780088734129,
+   "step3": false
+  },
+  {
+   "scheme": "default",
+   "dt": 0.05,
+   "step1": [],
+   "e": 3.829710280677844,
+   "e_by_substrate": {
+    "signal": 3.829710280677844
+   },
+   "min_rel": 0.0,
+   "seconds": 0.011433546,
+   "speed": 3.5694801070464055,
+   "step3": false
+  },
+  {
+   "scheme": "default",
+   "dt": 0.1,
+   "step1": [],
+   "e": 4.253503124861998,
+   "e_by_substrate": {
+    "signal": 4.253503124861998
+   },
+   "min_rel": 0.0,
+   "seconds": 0.005001702,
+   "speed": 8.159585477103594,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.01,
+   "step1": [],
+   "e": 1.2105226060282517,
+   "e_by_substrate": {
+    "signal": 1.2105226060282517
+   },
+   "min_rel": 0.0,
+   "seconds": 0.04295376,
+   "speed": 0.9501337019157345,
+   "step3": true
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.02,
+   "step1": [],
+   "e": 2.096952203232374,
+   "e_by_substrate": {
+    "signal": 2.096952203232374
+   },
+   "min_rel": 0.0,
+   "seconds": 0.021341796,
+   "speed": 1.9122952445051955,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.025,
+   "step1": [],
+   "e": 2.4466984799768996,
+   "e_by_substrate": {
+    "signal": 2.4466984799768996
+   },
+   "min_rel": 0.0,
+   "seconds": 0.01656388,
+   "speed": 2.463904290540622,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.05,
+   "step1": [],
+   "e": 3.569061082741497,
+   "e_by_substrate": {
+    "signal": 3.569061082741497
+   },
+   "min_rel": 0.0,
+   "seconds": 0.009888617,
+   "speed": 4.1271509453748685,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.1,
+   "step1": [],
+   "e": 4.320024371550332,
+   "e_by_substrate": {
+    "signal": 4.320024371550332
+   },
+   "min_rel": 0.0,
+   "seconds": 0.005759394,
+   "speed": 7.086130068545406,
+   "step3": false
+  }
+ ],
+ "largest_dt": {
+  "default": 0.01,
+  "exp_strang": 0.01
+ },
+ "wall_s": 1.6703426837921143
+}

@@ -1,0 +1,49 @@
+% inclus par dt_solver_fr.tex, section F.5 ; nombres de update_macros.tex
+L'annexe de la thèse « An accelerated PhysiCell build » a mesuré le gain de la version accélérée sur notre modèle et sur les projets exemples de PhysiCell. Nous avons relancé les mêmes scripts (\code{phd/figures/bench\_ladder.py}, \code{bench\_projects.py}). Les versions d'origine 1.14.2 et les versions du manuscrit sont restées inchangées, et la nouvelle version a été ajoutée.
+
+\begin{defi}[label=def:ladder]{Versions et niveaux}
+\textbf{Versions.} Origine : PhysiCell 1.14.2. vroom de la thèse : la version accélérée compilée les 9 et 10 décembre, utilisée dans la thèse. Nouveau vroom : la version accélérée avec le tirage plus rapide (F.2), options désactivées sauf mention.
+
+\textbf{Niveaux sur notre modèle} ($\Delta t=0{,}01$, $1000$ pas comptés, même condition initiale et mêmes actions) :
+\begin{itemize}[leftmargin=*]
+  \item A : un environnement, un thread ; B : la même chose avec l'autre version ;
+  \item C : douze environnements vectorisés, un thread chacun, nouveau vroom ; E : la même chose avec l'origine.
+\end{itemize}
+\textbf{Projets exemples.} Les $\pjN$ projets de 1.14.2, chacun sur le même temps simulé avec $t=1$, $6$ et $12$ threads OpenMP ; les versions alternent sur les mêmes cœurs, trois fois.
+\end{defi}
+
+\begin{prop}[label=prop:bench]{La nouvelle version garde le gain de la thèse et ajoute $\ldNewVsOldPct\,\%$ sur notre modèle}
+(i) Notre modèle, un environnement : le nouveau vroom fait $\ldOB\pm\ldOBSd$ pas par seconde contre $\ldOA\pm\ldOASd$ pour l'origine, $\ldOGainOne\times$ (thèse $\thLadderOne\times$) ; avec douze environnements des deux côtés, $\ldOC\pm\ldOCSd$ contre $\ldOE\pm\ldOESd$, $\ldOGainTwelve\times$ (thèse $\thLadderTwelve\times$). (ii) Contre le vroom de la thèse : les mêmes récompenses sur $\ldIdentPrefix/\ldSteps$ pas, et $\ldNewVsOld\times$ la vitesse ($\ldNewOne$ contre $\ldOldOne$ pas par seconde). (iii) Projets exemples : moyenne géométrique du gain contre l'origine $\pjGNewOne\times$ ($t=1$), $\pjGNewSix\times$ ($t=6$), $\pjGNewTwelve\times$ ($t=12$) ; contre le vroom de la thèse $\pjNewOldOne\times$ à $t=1$. Conséquence : les nombres de la thèse restent valables pour la nouvelle version. Les répétitions ne détectent aucun cas où la nouvelle version est plus lente.
+\end{prop}
+\begin{demo}[prop:bench]{runs alternés, un changement à la fois}
+\textbf{Idée de la preuve.} Chaque comparaison fait tourner deux versions en alternance sur les mêmes cœurs ; l'état de la machine touche donc les deux.
+
+\hyp{la machine est libre (aucune étude de graines en cours) ; trois répétitions par niveau.}
+(1) Échelle : niveaux dans un ordre tourné à chaque répétition ; contrôle des récompenses entre A et B.
+(2) Projets : quatre versions (origine, thèse, nouvelle, nouvelle avec \code{PHYSICELL\_SKIP\_ZERO\_DRAWS=1}) dans un ordre tourné, trois répétitions.
+(3) À $t=1$, le rapport nouvelle/thèse est dans $[\pjNewOldMinOne;\pjNewOldMaxOne]$ sur les $\pjN$ projets ; à $t=6$ et $12$ il est dans $[\pjNewOldMinSix;\pjNewOldMaxSix]$ et $[\pjNewOldMinTwelve;\pjNewOldMaxTwelve]$, avec des runs d'une à cinq secondes.
+
+\textbf{Où cela cesse d'être vrai.} À $6$ et $12$ threads, l'écart entre répétitions est plus grand que les différences entre les deux versions vroom. \hfill$\square$
+\end{demo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_upd_projects}
+\caption{Les $\pjN$ projets exemples de PhysiCell, moyenne de trois runs. (a)~Gain $T_{orig}/T_{new}$ de la nouvelle version sur l'origine 1.14.2, avec $t=1$, $6$, $12$ threads OpenMP (échelle log). (b)~Rapport $T_{old}/T_{new}$ de la version de la thèse sur la nouvelle.}
+\label{fig:updprojects}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Les gains de la thèse sont reproduits} : $\pjGNewOne\times$ à $t=1$ (thèse $\thGainOne$), $\pjGNewSix\times$ à $t=6$ ($\thGainSix$), $\pjGNewTwelve\times$ à $t=12$ ($\thGainTwelve$) ; $\pjFasterOne$ projets sur $\pjN$ sont plus rapides de plus de $5\,\%$, \code{physimess} ne l'est pas (panneau a).
+  \item \textbf{Sur les projets exemples, le tirage plus rapide ne change rien de mesurable} (panneau b, $t=1$ : $\pjNewOldOne\times$). Raison probable (non mesurée) : dans un exécutable, le générateur local au thread était déjà peu coûteux. Le coût venait de \code{\_\_tls\_get\_addr} dans la bibliothèque partagée de l'extension Python.
+  \item \textbf{Sur notre modèle}, qui passe par cette extension, la nouvelle version gagne $\ldNewVsOldPct\,\%$ avec des récompenses identiques.
+  \item \textbf{Avec les deux options}, notre modèle tourne à $\ldSOne\pm\ldSOneSd$ pas par seconde, $\ldSVsOld\times$ la version de la thèse ($\ldSGainOne\times$ l'origine, estimé entre deux runs) ; l'option de saut seule donne $\pjSkipOne\times$ sur les projets à $t=1$ (jusqu'à $\pjSkipMaxOne\times$).
+\end{itemize}
+\textbf{Conclusion :} rien ne change pour la thèse ; les nombres de l'annexe tiennent. Pour l'entraînement, les gains suivants sont les deux options et $\Delta t=0{,}1$ (F.3).
+\end{analyse}
+
+\piege{« La nouvelle version est plus lente que dans la thèse : $\ldOB$ contre $\thVroomSps$ pas par seconde. » La version d'origine est plus lente du même facteur ce jour-là ($\ldOA$ contre $\thOrigSps$) : le portable tournait plus lentement que le 9 décembre. Vérification : comparer des rapports issus du même run, jamais des vitesses de deux jours différents.}
+
+\begin{mesure}{nouvelles mesures, 12 déc.\ 2026, \code{exploration/perf\_bench/rebench\_2026-12-12/}}
+Mesuré : i7-13800H, machine libre ; A et B sur le CPU 0 ; C et E sur les six cœurs P puis six cœurs E. Runs de l'échelle \code{ladder\_enh\_vs\_enh2} (A = thèse, B = nouvelle), \code{ladder\_orig\_vs\_enh2} (A, E = origine ; B, C = nouvelle), \code{ladder\_enh\_vs\_enh2\_optin} (B, C = nouvelle avec les deux options, qui changent la suite aléatoire : $0$ pas identique). Estimé : les gains des options contre l'origine divisent des vitesses de deux runs.
+\end{mesure}

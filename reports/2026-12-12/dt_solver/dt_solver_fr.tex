@@ -1,0 +1,807 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[french]{cours}
+\usepackage{array}
+\newcommand{\dsep}{{,}}
+\input{dtsolver_macros}
+\input{update_macros}
+\input{dtcheck_macros}
+
+\title{PhysiCell peut-il utiliser un pas de diffusion plus grand sans changer les épisodes ?\\[2pt]\large Rapport sur les études de graines en $\Delta t$, le pas cellulaire exponentiel et un solveur ADI de Crank--Nicolson}
+\author{Alexandre Bertin}
+\date{12 décembre 2026 (final pour la configuration d'entraînement ; configuration influx non testée à grande échelle)\\[2pt]\small Reconstruit par \code{exploration/dt\_seeds/report\_data.py} et \code{make\_report\_figures.py}. Version anglaise : \code{dt\_solver\_en.pdf}}
+
+\begin{document}\sloppy
+\maketitle
+
+\begin{resume}
+PhysiGym entraîne un agent d'apprentissage par renforcement sur une simulation PhysiCell d'une tumeur. Un épisode d'entraînement dure au plus $480$ pas gym, et un pas gym correspond à $15$ minutes de temps simulé. Pendant chaque pas gym, PhysiCell met à jour les substrats chimiques (diffusion et décroissance) tous les $\Delta t=0{,}01$~min : il appelle le solveur de diffusion $1500$ fois. Cela prend une grande partie du temps de calcul.
+
+\smallskip
+Ce rapport pose une question : peut-on utiliser un $\Delta t$ plus grand, pour que l'entraînement soit plus rapide, sans changer les résultats des épisodes ? Pour y répondre, on exécute les mêmes épisodes (mêmes graines aléatoires, \nSeeds{} graines par réglage) avec le réglage actuel et avec chaque nouveau réglage, et on compare la durée des épisodes, le retour et le nombre de cellules.
+
+\smallskip
+Résultats principaux :
+\begin{itemize}[leftmargin=*,nosep]
+  \item Avec $\Delta t=0{,}025$, aucune grandeur mesurée ne change de plus de $\dMax$ écart-type, et un pas gym est $\spB$ fois plus rapide.
+  \item Avec $\Delta t=0{,}1$ et une nouvelle façon d'appliquer les sources et puits des cellules (\code{exp\_strang}), les épisodes restent équivalents, et un pas gym est $\updSpESt$ fois plus rapide.
+  \item Un nouveau solveur, plus précis (Crank--Nicolson ADI), donne aussi des épisodes équivalents à $\Delta t=0{,}05$, mais il n'est que $\gainCNvsB\,\%$ plus rapide que $\Delta t=0{,}025$.
+  \item Pour un grand $\Delta t$, le solveur de diffusion n'est plus le coût principal : la plus grande partie du temps restant est dans deux boucles de la mécanique des cellules.
+  \item Nous avons trouvé et corrigé un bogue : avec tout solveur autre que celui par défaut, les gradients des substrats étaient nuls.
+  \item Notre version de PhysiCell est $\ldOGainOne$ fois plus rapide que l'originale sur notre modèle, et $\pjGNewOne$ fois plus rapide sur les $\pjN$ projets exemples de PhysiCell (un thread, moyenne géométrique).
+  \item La section~\ref{sec:G} donne une méthode en quatre étapes pour décider si un $\Delta t$ plus grand est acceptable dans un projet PhysiCell quelconque. Un script exécute les trois premières étapes en quelques secondes à quelques minutes. Il accepte un $\Delta t$ plus grand pour $\dcNGain$ des $\dcN$ projets exemples.
+\end{itemize}
+\smallskip
+Pas encore testé : la configuration influx, où le substrat entre par le mur du domaine.
+\end{resume}
+
+\begin{modeemploi}
+Huit questions, une section chacune :
+\begin{itemize}[leftmargin=*]
+  \item \textbf{M. Pourquoi $\Delta t$ peut-il grandir sans casser le simulateur ?} Les mathématiques, avec des images (section~\ref{sec:M}).
+  \item \textbf{A. Que coûte un pas gym, et combien $\Delta t$ peut-il faire gagner ?} Modèle de coût $R+c\,n$ (section~\ref{sec:A}).
+  \item \textbf{B. Quelle est l'erreur numérique, et que changent \code{exp\_strang} et CN-ADI ?} Ordre de convergence (section~\ref{sec:B}).
+  \item \textbf{C. CN-ADI est-il stable avec le mur de Dirichlet de la configuration influx ?} Nombre $r$ et garde (section~\ref{sec:C}).
+  \item \textbf{D. Pourquoi les premiers épisodes CN-ADI différaient-ils ?} Les pas d'indice du gradient (section~\ref{sec:D}).
+  \item \textbf{E. Les épisodes changent-ils ?} Équivalence sur \nSeeds{} graines (section~\ref{sec:E}).
+  \item \textbf{F. Mise à jour : où va la partie fixe, et jusqu'où $\Delta t$ peut-il grandir ?} Profil, tirages plus rapides, $\Delta t=0{,}1$, le piège des $479$ pas, vitesse contre l'origine (section~\ref{sec:F}).
+  \item \textbf{G. Comment choisir $\Delta t$ pour un projet PhysiCell quelconque ?} Quatre étapes, un outil, notre modèle et les projets exemples (section~\ref{sec:G}).
+\end{itemize}
+\textbf{Cinq minutes seulement ? Lire la conclusion (section~\ref{sec:concl}) et ses dix points.}
+
+\smallskip
+\legendecouleurs
+\end{modeemploi}
+
+\tableofcontents
+
+%==========================================================================
+\section{Introduction}
+\label{sec:intro}
+
+\paragraph{Contexte.} PhysiGym \citep{physigym_preprint} transforme un modèle PhysiCell \citep{ghaffarizadeh2018physicell} du microenvironnement tumoral en un environnement Gymnasium, pour qu'un agent d'apprentissage par renforcement puisse s'y entraîner. À chaque pas gym, l'agent choisit une action, puis la simulation avance de $\Delta t_{\mathrm{gym}}=15$~min. Pendant ces $15$ minutes, deux choses se passent :
+\begin{itemize}[leftmargin=*,nosep]
+  \item BioFVM \citep{ghaffarizadeh2016biofvm} met à jour cinq substrats (\code{anti}, \code{pro}, \code{drug\_1}, \code{tumor\_molecule}, \code{cytokine}) sur une grille $63\times63$. Il calcule leur diffusion et leur décroissance tous les $\Delta t=0{,}01$~min.
+  \item Les cellules bougent toutes les $0{,}1$~min.
+\end{itemize}
+Notre version de PhysiCell est déjà plus rapide que l'originale, avec exactement les mêmes résultats (section~\ref{sec:F}).
+
+\paragraph{Problème.} Les changements qui gardent exactement les mêmes résultats sont pour la plupart faits. Les grands gains restants changent un peu les résultats. Le plus simple est un $\Delta t$ plus grand : avec un $\Delta t$ dix fois plus grand, le solveur tourne dix fois moins souvent. Un $\Delta t$ plus grand change toujours un peu le champ des substrats. Ce qui compte pour l'entraînement, c'est de savoir s'il change les \emph{épisodes} : leur durée, le retour que reçoit l'agent et le nombre de cellules. Une seconde question suit : un solveur plus précis permet-il un $\Delta t$ encore plus grand ?
+
+\paragraph{Travaux liés.} BioFVM utilise la méthode localement unidimensionnelle (LOD) \citep{yanenko1971}. Elle résout la diffusion dans une direction à la fois, par un pas d'Euler implicite, qui est d'ordre un en temps. Crank--Nicolson \citep{crank1947} est d'ordre deux ; \citet{peaceman1955} en a donné une version qui travaille aussi une direction à la fois (ADI). Quand deux parties d'une équation sont résolues l'une après l'autre (découpage), l'ordre symétrique de \citet{strang1968} garde l'ordre deux. Crank--Nicolson peut perdre en précision quand les données ne sont pas lisses \citep{rannacher1984}, comme près des cellules. Pour montrer que deux réglages donnent les mêmes épisodes, on utilise le test d'équivalence de \citet{schuirmann1987}, avec les intervalles de confiance du test de Welch \citep{welch1947}. La loi d'Amdahl \citep{amdahl1967} donne la plus grande accélération possible quand une seule partie du calcul devient plus rapide.
+
+\paragraph{Contributions.}
+\begin{enumerate}[label=(\arabic*)]
+  \item L'équation de BioFVM, la façon dont BioFVM l'avance en temps, et les mathématiques en termes simples : pourquoi la solution reste positive pour tout $\Delta t$, et pourquoi le découpage déplace un peu l'état stationnaire (section~\ref{sec:M}).
+  \item Un modèle de coût du pas gym, et la plus grande accélération qu'un $\Delta t$ plus grand peut donner (section~\ref{sec:A}).
+  \item Deux nouvelles méthodes numériques : une façon plus précise d'appliquer les sources et puits des cellules (\code{exp\_strang}), et un solveur d'ordre deux (\code{cn\_adi}). On mesure à quelle vitesse leur erreur diminue avec $\Delta t$ (section~\ref{sec:B}).
+  \item Le plus grand $\Delta t$ pour lequel CN-ADI reste stable avec une valeur fixée sur le mur (Dirichlet), et une garde contre les valeurs plus grandes (section~\ref{sec:C}).
+  \item Un bogue, maintenant corrigé : avec tout solveur autre que LOD, les gradients étaient nuls (section~\ref{sec:D}).
+  \item Trois études de \nSeeds{} épisodes appariés chacune (section~\ref{sec:E}).
+  \item Une mise à jour (section~\ref{sec:F}) : où passe le temps qui ne dépend pas de $\Delta t$ ; un tirage aléatoire plus rapide aux résultats identiques ; des études de graines à $\Delta t=0{,}05$ et $0{,}1$ ; pourquoi les épisodes s'arrêtent à $479$ pas au lieu de $480$ ; et les mesures de vitesse de la thèse, refaites.
+  \item Une méthode en quatre étapes pour choisir $\Delta t$ dans un projet PhysiCell quelconque, un script qui exécute les trois premières étapes à partir du fichier XML du projet, et ses résultats sur notre modèle et sur les $\dcN$ projets exemples (section~\ref{sec:G}).
+\end{enumerate}
+
+\paragraph{Plan.} La section~\ref{sec:M} explique les mathématiques. Les sections~\ref{sec:A} à~\ref{sec:E} donnent, dans l'ordre : le coût, l'erreur numérique, la stabilité avec un mur, le bogue et les épisodes. La section~\ref{sec:F} est la mise à jour du 12 décembre, et la section~\ref{sec:G} la méthode pour choisir $\Delta t$. La conclusion (section~\ref{sec:concl}) donne les points à retenir, les limites et la suite.
+
+%==========================================================================
+\section{M. Les mathématiques, simplement : pourquoi \texorpdfstring{$\Delta t$}{dt} peut-il grandir sans casser le simulateur ?}
+\label{sec:M}
+
+Cette section explique les idées avant les mesures. Chaque idée commence par une image tirée d'une note précédente (\emph{How fast can the simulation ``blink''?}, \code{exploration/latex/timestep\_speed\_limits}), puis donne les mathématiques qui sont derrière.
+
+\paragraph{Ce que résout BioFVM.} Tout le rapport porte sur une équation par substrat, et sur la façon dont BioFVM l'avance en temps \citep{ghaffarizadeh2016biofvm}.
+
+\begin{defi}[label=def:biofvm]{L'équation de BioFVM et son pas de temps}
+\textbf{Idée.} Un substrat se répand (diffusion) et disparaît lentement (décroissance). Chaque cellule le prend ou le libère à sa propre position. BioFVM avance le champ par des pas implicites, une direction à la fois, puis applique les cellules.
+
+\textbf{Objets.}
+\begin{itemize}[leftmargin=*]
+  \item $\rho(\mathbf x,t)$ : densité d'un substrat (unités de substrat). Il y a une équation par substrat ; BioFVM ne couple pas les substrats.
+  \item $D$, $\lambda$ : coefficient de diffusion (µm$^2$/min) et taux de décroissance (1/min).
+  \item Cellule $q$ en position $\mathbf x_q$ : volume $W_q$ (µm$^3$), taux de sécrétion et d'absorption $S_q$, $U_q$ (1/min), densité de saturation $\rho^\ast_q$, export net $E_q$ (unités de substrat$\cdot$µm$^3$/min) ; $\delta$ : masse ponctuelle à la cellule.
+  \item Bord : flux nul, ou valeur de Dirichlet imposée sur les voxels du mur. Les termes de source globale de BioFVM existent mais ne sont pas utilisés dans cette configuration.
+  \item Sur la grille : $\rho_i^n$, densité dans le voxel $i$ au pas $n$ ; $V_{\mathrm{voxel}}$, volume d'un voxel ; $\nu=W_q/V_{\mathrm{voxel}}$ ; $c_1=D\Delta t/\Delta x^2$ (égal à $r$) et $c_2=\lambda\Delta t/2$, la décroissance partagée entre les deux directions.
+\end{itemize}
+\[
+\cadre{\begin{aligned}
+&\frac{\partial\rho}{\partial t}=D\nabla^2\rho-\lambda\rho+\sum_q\delta(\mathbf x-\mathbf x_q)\,W_q\bigl[S_q(\rho^\ast_q-\rho)-U_q\rho\bigr]+\sum_q\delta(\mathbf x-\mathbf x_q)\,E_q\\[2pt]
+&\text{LOD :}\ (1+2c_1+c_2)\,\rho_i^{\mathrm{new}}-c_1\bigl(\rho_{i-1}^{\mathrm{new}}+\rho_{i+1}^{\mathrm{new}}\bigr)=\rho_i^{\mathrm{old}}\ \ (\text{murs : }1+c_1+c_2)\\[2pt]
+&\text{cellules :}\quad \rho_i\leftarrow\frac{\rho_i+\Delta t\,\nu S_q\rho^\ast_q}{1+\Delta t\,\nu(S_q+U_q)}+\frac{\Delta t\,E_q}{V_{\mathrm{voxel}}}
+\end{aligned}}
+\]
+\textbf{Exemple.} Pour \code{pro} à $\Delta t=0{,}01$ : $c_1=3\times0{,}01/1=0{,}03$ et $c_2=0{,}001\times0{,}01/2=5\cdot10^{-6}$. Chaque ligne du système tridiagonal a la diagonale $1{,}060005$ et les voisins $-0{,}03$. L'algorithme de Thomas le résout selon $x$, puis selon $y$ (\code{BioFVM\_solvers.cpp}, \code{LOD\_2D}). La mise à jour des cellules est dans \code{set\_internal\_uptake\_constants} (\code{BioFVM\_basic\_agent.cpp}).
+\end{defi}
+Sur la grille, la masse ponctuelle $\delta$ devient $1/V_{\mathrm{voxel}}$ dans le voxel de la cellule. Cela donne le facteur $\nu$, appelé « multiplicateur caché » dans la note précédente. La suite de la section explique ces trois lignes par des images.
+
+\paragraph{Un orchestre et un chef.} PhysiCell fonctionne comme un orchestre. Le chef bat une pulsation régulière, et un battement vaut $\Delta t$. La boucle principale avance d'un battement à la fois. Certains musiciens jouent à chaque battement : la diffusion, et la sécrétion et l'absorption de chaque cellule. D'autres jouent un battement sur dix : la mécanique, toutes les $0{,}1$~min. D'autres jouent très rarement : le phénotype, toutes les $6$~min. Toutes les $15$~min, le public applaudit : PhysiGym arrête la simulation, et l'agent observe et agit. Cette image donne deux règles. D'abord, $\Delta t\le0{,}1$~min, sinon la mécanique joue en retard. Ensuite, $\Delta t$ doit diviser exactement $0{,}1$, $6$ et $15$. Les valeurs $0{,}01$, $0{,}025$, $0{,}05$ et $0{,}1$ respectent les deux règles.
+
+\paragraph{Filmer un colibri.} Pour filmer un colibri, une caméra a besoin de beaucoup d'images par seconde, car les ailes bougent vite. Avec trop peu d'images, le mouvement paraît faux. Ici, une image est un battement $\Delta t$, et les choses rapides sont les processus du modèle qui changent vite. La définition suivante donne le temps dont chaque processus a besoin.
+
+\begin{defi}[label=def:scales]{Échelles de temps du modèle}
+\textbf{Idée.} Chaque processus a son temps naturel. Un pas bien plus court que ce temps suit le processus. Un pas plus long que ce temps saute par-dessus.
+
+\textbf{Objets.}
+\begin{itemize}[leftmargin=*]
+  \item $D$, $\lambda$ : coefficient de diffusion (µm$^2$/min) et taux de décroissance (1/min) d'un substrat, pris dans la configuration.
+  \item $\Delta x=1$~µm : taille d'un voxel ; $L=63$~µm : côté du domaine.
+  \item $\tau_D=\Delta x^2/D$ : temps pour diffuser sur un voxel (min). $\tau_{\mathrm{dom}}=L^2/(\pi^2D)$ : temps du mode le plus lent de tout le domaine (min).
+  \item $\tau_\lambda=1/\lambda$ : temps de décroissance (min). $\tau_k=1/k$ : temps de relaxation cellulaire de la définition~\ref{def:cell} (min).
+  \item Le rapport $\Delta t/\tau$ (sans unité) dit quelle part d'un processus couvre un pas. Pour la diffusion c'est $r=\Delta t/\tau_D$ (définition~\ref{def:r}) ; pour une cellule c'est $k\Delta t$.
+\end{itemize}
+\[
+\cadre{\tau_D=\frac{\Delta x^2}{D},\qquad \tau_{\mathrm{dom}}=\frac{L^2}{\pi^2D},\qquad \tau_\lambda=\frac1\lambda,\qquad \tau_k=\frac1k}
+\]
+\textbf{Exemple.} \code{pro} a $D=3$ : $\tau_D=\tauDPro$~min, donc à $\Delta t=0{,}025$ un pas en couvre $r=\rBPro$. Un macrophage sous l'effet des règles a $k=\kMac$/min : $\tau_k=\tauK$~min, donc $k\Delta t=\khB$. Le processus rapide est donc la cellule, pas la diffusion : le colibri, ce sont les cellules.
+\end{defi}
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+substrat & $D$ (µm$^2$/min) & $\lambda$ (1/min) & $\tau_D$ (min) & $\tau_{\mathrm{dom}}$ (min) & $\tau_\lambda$ (min) & $r$ ($\Delta t=0{,}025$)\\
+\midrule
+\code{anti}, \code{pro} & 3 & 0{,}001 & \tauDPro & \tauDomPro & \tauLPro & \rBPro\\
+\code{drug\_1} (influx) & 30 & 0{,}05 & \tauDDrug & \tauDomDrug & \tauLDrug & \rBDrug\\
+\code{tumor\_molecule} & 2 & 0{,}1 & \tauDTmol & \tauDomTmol & \tauLTmol & \rBTmol\\
+\code{cytokine} & 0{,}003 & 0{,}01 & \tauDCyto & \tauDomCyto & \tauLCyto & $<0{,}001$\\
+\midrule
+macrophage (cellule) & \multicolumn{5}{l}{$k=\kMac$/min, $\tau_k=\tauK$~min} & $k\Delta t=\khB$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\lire{Si $\Delta t/\tau$ est bien plus petit que $1$, un pas suit la vraie courbe. Si $\Delta t/\tau$ vaut environ $1$ ou plus, le pas saute par-dessus le changement, et le résultat dépend seulement de \emph{l'endroit où le pas arrive}. À $\Delta t=0{,}025$, les pas suivent bien la diffusion ($r\le\rBDrug$), mais pas la relaxation des macrophages ($k\Delta t=\khB$). La note précédente utilisait la règle pratique $k\Delta t\le0{,}1$ avec les taux de base du fichier XML. Les règles augmentent les taux des macrophages, donc $k\Delta t$ est plus grand ici.}
+
+Quand un pas saute par-dessus un changement rapide, trois choses peuvent mal tourner. Les nombres peuvent croître sans limite (instabilité). Ils peuvent prendre des valeurs sans sens physique, comme des concentrations négatives. Ou ils peuvent rester plausibles mais être faux (imprécision). La propriété~\ref{prop:safe} traite les deux premiers dangers, et la propriété~\ref{prop:steady} le troisième.
+
+\paragraph{Une bille dans un bol.} Un pas explicite regarde la pente au départ et saute. Avec un grand saut, la bille dépasse le fond du bol et remonte de l'autre côté, plus haut à chaque pas. Un pas implicite choisit son point d'arrivée pour que la pente \emph{à la fin} du saut corresponde au saut. Il arrive toujours dans le bol.
+
+\begin{prop}[label=prop:safe]{Les pas implicites ne peuvent ni exploser ni devenir négatifs, pour tout $\Delta t$}
+(i) Un pas LOD dans une direction envoie un champ positif sur un champ positif, et n'augmente jamais la plus grande valeur. (ii) Les deux pas cellulaires (implicite et exact) donnent une valeur entre l'ancienne valeur et l'équilibre $a/k$. (iii) CN-ADI ne garde ces garanties que pour $r\le1$ ; au-delà, les mesures de la section~\ref{sec:C} s'appliquent. Conséquence : avec LOD, un $\Delta t$ plus grand peut réduire la précision, mais il ne peut pas casser la simulation.
+\end{prop}
+\begin{demo}[prop:safe]{positivité et bornitude}
+\textbf{Idée de la preuve.} La matrice implicite a une diagonale positive plus grande que la somme de ses voisins négatifs ; son inverse n'a alors que des coefficients positifs ou nuls.
+
+\hyp{murs à flux nul (ou valeurs de Dirichlet entre $0$ et la plus grande valeur) ; $D,\lambda\ge0$ ; $S,U\ge0$.}
+(1) Un pas dans une direction résout $M\boldsymbol\rho^{\mathrm{new}}=\boldsymbol\rho^{\mathrm{old}}$ avec $M$ la matrice tridiagonale de la définition~\ref{def:biofvm} : diagonale $1+2c_1+c_2$ (intérieur) ou $1+c_1+c_2$ (murs), hors diagonale $-c_1$, avec $c_1=r$ et $c_2=\lambda\Delta t/2$.
+(2) Chaque somme de ligne de $M$ vaut $1+c_2\ge1$, et les coefficients hors diagonale sont $\le0$. Une telle matrice est une M-matrice : $M^{-1}$ n'a que des coefficients $\ge0$, et $M^{-1}\mathbf 1=\mathbf 1/(1+c_2)$.
+(3) Donc $\boldsymbol\rho^{\mathrm{old}}\ge0$ donne $\boldsymbol\rho^{\mathrm{new}}\ge0$, et $\max\boldsymbol\rho^{\mathrm{new}}\le\max\boldsymbol\rho^{\mathrm{old}}/(1+c_2)$ : (i), pour tout $r$.
+(4) Pas cellulaire implicite : $\dfrac{\rho+ha}{1+hk}=\dfrac{1}{1+hk}\,\rho+\dfrac{hk}{1+hk}\,\dfrac ak$, poids $\ge0$ de somme $1$. Pas exact : poids $e^{-kh}$ et $1-e^{-kh}$. Les deux sont des moyennes de $\rho$ et de $a/k$ : (ii), pour tout $h$.
+(5) CN-ADI : le demi-pas explicite a la diagonale $1-r$ ; elle est $\ge0$ seulement si $r\le1$ : (iii).
+
+\textbf{Où cela cesse d'être vrai.} Un pas explicite (sans inverse) perd (i) pour $r>1/4$ ; une valeur de Dirichlet réimposée entre les demi-pas de CN-ADI sort de cette preuve. \hfill$\square$
+\end{demo}
+\textbf{Exemple simple} (une cellule, $\rho=0$, équilibre $a/k=1$, $kh=3$) : la valeur exacte vaut $1-e^{-3}=0{,}950$ ; le pas implicite donne $3/4=0{,}75$, dans $[0 ; 1]$ ; un pas explicite donnerait $0+3\times1=3$, trois fois au-delà de l'équilibre.
+
+Un champ peut être positif et borné, et pourtant faux. Ce troisième danger demande un autre argument.
+
+\paragraph{Le chemin et la destination.} Si on marche vers une porte à grands pas ou à petits pas, le chemin change, mais pas la porte. Ici, la porte est l'état stationnaire. Près d'une cellule qui sécrète, le champ l'atteint en environ $\tau_k=\tauK$~min, plus vite que la cellule ne bouge. La question est donc : un grand pas déplace-t-il la porte elle-même ?
+
+\begin{prop}[label=prop:steady]{La taille du pas change le chemin ; le découpage déplace la destination de $O(\Delta t)$}
+On écrit le problème semi-discret $\mathrm d\boldsymbol\rho/\mathrm dt=(A-K)\boldsymbol\rho+\mathbf a$, avec $A$ la matrice de diffusion et décroissance, $K$ la diagonale des taux cellulaires $k$, $\mathbf a$ les sources cellulaires. (i) Euler implicite appliqué au problème entier a l'état stationnaire exact $(A-K)\boldsymbol\rho+\mathbf a=0$ pour tout $\Delta t$. (ii) Le découpage de Lie cellules--diffusion de la définition~\ref{def:split} a un état stationnaire décalé de $\Delta t\,A(\mathbf a-K\boldsymbol\rho)$ ; le découpage en $x$ puis $y$ de LOD ajoute un décalage $\Delta t\,A_xA_y\boldsymbol\rho$. (iii) Le pas symétrique et Peaceman--Rachford réduisent le décalage à $O(\Delta t^2)$. Conséquence : l'erreur ne grandit pas au cours d'un épisode. Près de chaque cellule, elle reste à peu près proportionnelle à $\Delta t$, comme mesuré à la section~\ref{sec:B} (ordre $\ordLOD$).
+\end{prop}
+\begin{demo}[prop:steady]{la destination décalée}
+\textbf{Idée de la preuve.} À l'état stationnaire, le pas rend le même champ ; écrire cette équation et la comparer à $(A-K)\boldsymbol\rho+\mathbf a=0$.
+
+\hyp{taux et sources constants (cellules fixes) ; $I-\Delta tA$ et $I+\Delta tK$ inversibles (vrai par la propriété~\ref{prop:safe}).}
+(1) Problème entier : $\boldsymbol\rho=(I-\Delta t(A-K))^{-1}(\boldsymbol\rho+\Delta t\,\mathbf a)$ donne $-\Delta t(A-K)\boldsymbol\rho=\Delta t\,\mathbf a$, soit (i) ; $\Delta t$ se simplifie.
+(2) Lie : $\boldsymbol\rho=(I+\Delta tK)^{-1}\bigl((I-\Delta tA)^{-1}\boldsymbol\rho+\Delta t\,\mathbf a\bigr)$. Multiplier par $(I-\Delta tA)(I+\Delta tK)$ et développer : $\Delta tK\boldsymbol\rho-\Delta tA\boldsymbol\rho-\Delta t^2AK\boldsymbol\rho=\Delta t\,\mathbf a-\Delta t^2A\mathbf a$.
+(3) Diviser par $\Delta t$ : $(A-K)\boldsymbol\rho+\mathbf a=\Delta t\,A(\mathbf a-K\boldsymbol\rho)$. Le membre de droite est le décalage : il n'est non nul que là où des cellules échangent des molécules, étalé par un pas de diffusion. Le même calcul sur $(I-\Delta tA_y)^{-1}(I-\Delta tA_x)^{-1}$ donne $(A_x+A_y)\boldsymbol\rho=\Delta t\,A_xA_y\boldsymbol\rho$ sans sources : (ii).
+(4) (iii) découle du second ordre de ces pas (propriété~\ref{prop:order}) ; nous n'avons pas calculé le terme en $\Delta t^2$.
+
+\textbf{Où cela cesse d'être vrai.} Des cellules qui bougent et des règles qui changent $S$ ou $U$ déplacent la destination elle-même ; l'argument tient si le champ la suit plus vite qu'elle ne bouge ($\tau_k\ll$ le temps qu'une cellule met à traverser un voxel). \hfill$\square$
+\end{demo}
+
+\paragraph{Deux cuisiniers qui se relaient.} Le décalage de (ii) vient du relais. La diffusion travaille un pas entier, puis les cellules travaillent un pas entier, alors qu'en réalité les deux travaillent en même temps. Le pas symétrique donne aux cellules un demi-tour avant la diffusion et un demi-tour après. La première erreur du relais s'annule alors. C'est \code{exp\_strang}.
+
+\paragraph{Une balançoire qui ne s'arrête pas.} Par la propriété~\ref{prop:stab}, CN-ADI avec un grand $r$ multiplie un mode rapide par un facteur proche de $-1$ à chaque pas. Le mode change de signe mais garde sa taille, comme une balançoire que personne n'arrête. Euler implicite le multiplie par $1/(1+r\sigma)$, proche de $0$ : la balançoire s'arrête tout de suite. LOD est donc moins précis mais toujours calme, et CN-ADI est plus précis mais demande un $r$ modéré.
+
+\piege{« CN-ADI est plus précis, donc aussi plus sûr. » Précision et sûreté sont deux propriétés différentes. CN-ADI est d'ordre deux, mais il ne garantit la positivité que pour $r\le1$, et il n'amortit pas les modes rapides. LOD est d'ordre un, mais il est positif et calme pour tout $\Delta t$ (propriété~\ref{prop:safe}).}
+
+\begin{center}\small
+\begin{tabular}{@{}p{3.3cm}p{3.4cm}p{2.5cm}p{2.7cm}p{2.0cm}@{}}
+\toprule
+schéma & stable & positif & décalage stationnaire & ordre (mesuré)\\
+\midrule
+LOD + implicite (aujourd'hui) & tout $\Delta t$ & tout $\Delta t$ & $O(\Delta t)$ & $1$ ($\ordLOD$)\\
+LOD + \code{exp\_strang} & tout $\Delta t$ & tout $\Delta t$ & $O(\Delta t)$ (découpage $x$, $y$) & $1$ ($\ordLODES$)\\
+CN-ADI + \code{exp\_strang} & sans mur : tout $\Delta t$ ; mur : $r\le\rStable$ & garanti si $r\le1$ & $O(\Delta t^2)$ & $2$ ($\ordCN$)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\lire{\textbf{Météo et climat.} Deux graines du simulateur diffèrent comme deux jours de météo : divisions, morts et mouvements aléatoires font différer deux épisodes, même avec le même schéma. Un décalage numérique est comme un petit changement de climat. Il compte pour PhysiGym seulement s'il est visible face à la météo de chaque jour. Les mathématiques ne peuvent pas répondre, car les règles ont des seuils qui peuvent amplifier un petit décalage. La section~\ref{sec:E} le mesure sur \nSeeds{} graines.}
+
+%==========================================================================
+\section{A. Que coûte un pas gym, et combien \texorpdfstring{$\Delta t$}{dt} peut-il faire gagner ?}
+\label{sec:A}
+
+Un $\Delta t$ plus grand veut dire moins d'appels au solveur. Mais une partie du temps d'un pas gym ne dépend pas du tout de $\Delta t$. Un modèle simple qui sépare les deux parties donne le plus grand gain possible.
+
+\begin{defi}[label=def:cost]{Coût d'un pas gym}
+\textbf{Idée.} Un pas gym coûte une partie fixe, plus une partie par pas de diffusion.
+
+\textbf{Objets.}
+\begin{itemize}[leftmargin=*]
+  \item $\Delta t$ : pas de temps de diffusion (min) ; le seul paramètre changé dans l'étude.
+  \item $\Delta t_{\mathrm{gym}}=15$~min : temps simulé d'un pas gym ; ne dépend pas de $\Delta t$.
+  \item $n=\Delta t_{\mathrm{gym}}/\Delta t$ : nombre de pas de diffusion par pas gym (sans unité).
+  \item $c$ : temps réel d'un pas de diffusion (ms) : le solveur, la passe de sources et puits sur les cellules, la boucle. Dépend du solveur, pas de $\Delta t$.
+  \item $R$ : temps réel du reste du pas gym (ms) : mécanique toutes les $0{,}1$~min, phénotype toutes les $6$~min, observation et récompense. Ne dépend pas de $\Delta t$.
+  \item $T(n)$ : temps réel d'un pas gym (ms).
+\end{itemize}
+\[
+\cadre{T(n)=R+c\,n,\qquad n=\frac{\Delta t_{\mathrm{gym}}}{\Delta t}}
+\]
+\textbf{Exemple.} Aujourd'hui $\Delta t=0{,}01$ donne $n=\nA$ ; $\Delta t=0{,}025$ donne $n=\nB$ ; $\Delta t=0{,}05$ donne $n=\nCN$.
+\end{defi}
+Le modèle a deux inconnues, $R$ et $c$, donc deux points mesurés suffisent pour les fixer.
+
+\begin{prop}[label=prop:amdahl]{Le gain dû à $\Delta t$ seul est borné par $T(n_A)/R$}
+Avec le même solveur, un $\Delta t$ plus grand peut diviser le temps par pas gym au plus par $T(n_A)/R$. Avec les mesures LOD, cette limite vaut $\amdahl\times$. Conséquence : changer $\Delta t$ seul ne peut pas donner plus de $\amdahl\times$. Des gains plus grands doivent réduire $R$.
+\end{prop}
+\begin{demo}[prop:amdahl]{la borne du gain}
+\textbf{Idée de la preuve.} La partie fixe reste quand $n\to0$ \citep{amdahl1967}.
+
+\hyp{$R$ et $c$ ne dépendent pas de $\Delta t$ ; c'est vrai si les épisodes ont les mêmes cellules (section~\ref{sec:E}) et si le solveur est le même.}
+(1) $T(n)=R+c\,n\ge R$ pour tout $n\ge0$, car $c\ge0$.
+(2) Donc $T(n_A)/T(n)\le T(n_A)/R$.
+(3) Deux points fixent la droite : $c=(T_A-T_B)/(n_A-n_B)$ et $R=T_A-c\,n_A$. Avec les médianes $\msA$ et $\msB$~ms, $c=\costC$~µs et $R=\costR$~ms.
+
+\textbf{Où cela cesse d'être vrai.} Un autre solveur a un autre $c$ ; $R$ change si le nombre de cellules change. \hfill$\square$
+\end{demo}
+\piege{« CN-ADI à $\Delta t=0{,}05$ a deux fois moins de pas que $\Delta t=0{,}025$, il devrait donc être environ $2\times$ plus rapide. » Ce n'est pas le cas, pour deux raisons. La partie fixe $R$ fait $\costR$~ms des $\msB$~ms à $\Delta t=0{,}025$, et moins de pas ne la réduisent pas. Et un pas CN-ADI coûte environ $\ratioCN$ pas LOD (estimé plus bas). Comparer les temps mesurés, pas les nombres de pas.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_speed}
+\caption{Temps réel par pas gym. (a)~Distribution sur les \nSeeds{} épisodes de chaque bras : A = LOD, $\Delta t=0{,}01$ (aujourd'hui) ; B = LOD, $\Delta t=0{,}025$ ; ES = LOD avec \code{exp\_strang}, $\Delta t=0{,}025$ ; CN = CN-ADI avec \code{exp\_strang}, $\Delta t=0{,}05$. Moustaches : 1,5 écart interquartile. (b)~Médianes en fonction du nombre $n$ de pas de diffusion par pas gym ; droite grise : le modèle de la définition~\ref{def:cost} ajusté sur A et B ; pointillé : la partie fixe $R$.}
+\label{fig:speed}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{B est $\spB$ fois plus rapide que A} (médiane des rapports appariés ; écart interquartile $\spLoB$--$\spHiB$).
+  \item \textbf{CN n'est que $\gainCNvsB\,\%$ plus rapide que B} : $\msCN$ contre $\msB$~ms. Un pas CN-ADI coûte environ $\costCN$~µs, contre $\costC$~µs pour LOD (estimé par le modèle), donc son point est au-dessus de la droite.
+  \item \textbf{ES coûte $\costES\,\%$ de plus que B} : la seconde passe de sources et puits du pas symétrique.
+  \item \textbf{Les pas de diffusion font $\shareA\,\%$ du temps à $\Delta t=0{,}01$}, et $\shareB\,\%$ à $\Delta t=0{,}025$ (modèle).
+\end{itemize}
+\textbf{Conclusion :} au-delà de $\Delta t=0{,}025$, la partie fixe prend la plus grande partie du temps. Sur cette configuration, un meilleur solveur ne peut pas donner beaucoup plus que $\spB\times$.
+\end{analyse}
+
+\begin{mesure}{temps réel par pas gym, \nSeeds{} épisodes par bras, \code{report\_data.py}, 12 déc.\ 2026}
+Mesuré : temps réel de la réinitialisation à la fin de chaque épisode, divisé par son nombre de pas ; un fil par épisode ; six épisodes en parallèle, un par cœur P physique (CPU 0, 2, \dots, 10, Intel i7-13800H). Médianes : A $\msA$, B $\msB$, ES $\msES$, CN $\msCN$~ms. Rapports appariés A/bras : B $\spB$, ES $\spES$, CN $\spCN$. Estimé (modèle, deux points) : $c=\costC$~µs, $R=\costR$~ms, pas CN-ADI $\costCN$~µs, limite $\amdahl\times$.
+\end{mesure}
+
+%==========================================================================
+\section{B. Quelle est l'erreur numérique, et que changent \texorpdfstring{\texttt{exp\_strang}}{exp\_strang} et CN-ADI ?}
+\label{sec:B}
+
+Le modèle de coût donne ce qu'un $\Delta t$ plus grand fait gagner en temps, mais pas ce qu'il fait perdre en précision. Deux parties d'un pas créent une erreur : le pas cellulaire et le pas de diffusion.
+
+\begin{defi}[label=def:cell]{Pas cellulaire : implicite et exponentiel}
+\textbf{Idée.} Dans un voxel, une cellule tire la concentration vers une valeur cible, à taux fixe. Le code avance cela sur un sous-pas $h$, soit par Euler implicite, soit de façon exacte.
+
+\textbf{Objets.}
+\begin{itemize}[leftmargin=*]
+  \item $\rho$ : concentration d'un substrat dans le voxel de la cellule (unités de substrat).
+  \item $S$, $U$ : taux de sécrétion et d'absorption de la cellule (1/min) ; constants pendant le sous-pas.
+  \item $\rho^\ast$ : densité de saturation de la sécrétion (unités de substrat).
+  \item $\nu=V_{\mathrm{cell}}/V_{\mathrm{voxel}}$ : rapport du volume de la cellule au volume du voxel (sans unité).
+  \item $k=\nu(S+U)$ : taux de relaxation (1/min) ; $a=\nu S\rho^\ast$ : source (unités de substrat/min).
+  \item $h$ : sous-pas (min) : $h=\Delta t$ dans le pas par défaut (Lie), $h=\Delta t/2$ dans le pas symétrique.
+\end{itemize}
+L'équation $\mathrm{d}\rho/\mathrm{d}t=a-k\rho$ donne les deux mises à jour (implicite, puis exacte) :
+\[
+\cadre{\rho\leftarrow\frac{\rho+h\,a}{1+h\,k}\qquad\qquad \rho\leftarrow\rho\,e^{-kh}+\frac{a}{k}\bigl(1-e^{-kh}\bigr)}
+\]
+\textbf{Exemple.} Un macrophage sous l'effet des règles sécrète \code{pro} à $S=10$/min avec $\nu=2$, donc $k=20$/min. À $\Delta t=0{,}025$, $kh=0{,}5$ : le facteur implicite sur $\rho$ vaut $1/1{,}5=0{,}667$, le facteur exact $e^{-0{,}5}=0{,}607$.
+\end{defi}
+La mise à jour exacte supprime l'erreur du pas cellulaire lui-même. L'erreur qui vient de son couplage avec la diffusion reste. La définition suivante décrit ce couplage et les deux solveurs de diffusion.
+
+\begin{defi}[label=def:split]{Découpage et solveurs de diffusion}
+\textbf{Idée.} Un pas de temps applique l'opérateur de diffusion et l'opérateur cellulaire l'un après l'autre, dans un de deux ordres.
+
+\textbf{Objets.}
+\begin{itemize}[leftmargin=*]
+  \item $\mathcal D(\Delta t)$ : un pas de diffusion et décroissance de tout le champ. \code{LOD} : Euler implicite en $x$, puis en $y$. \code{cn\_adi} : Peaceman--Rachford, Crank--Nicolson dans chaque direction pendant $\Delta t/2$, explicite dans l'autre.
+  \item $\mathcal C(h)$ : un pas cellulaire de la définition~\ref{def:cell} sur toutes les cellules.
+  \item $\boldsymbol\rho^n$ : le champ au pas $n$, tous substrats et voxels.
+\end{itemize}
+\[
+\cadre{\text{Lie (défaut) : }\boldsymbol\rho^{n+1}=\mathcal C(\Delta t)\,\mathcal D(\Delta t)\,\boldsymbol\rho^n\qquad
+\text{Strang : }\boldsymbol\rho^{n+1}=\mathcal C(\tfrac{\Delta t}2)\,\mathcal D(\Delta t)\,\mathcal C(\tfrac{\Delta t}2)\,\boldsymbol\rho^n}
+\]
+\textbf{Exemple.} \code{BIOFVM\_CELL\_STEP=exp\_strang} choisit Strang avec le pas cellulaire exact ; \code{BIOFVM\_SOLVER=cn\_adi} choisit CN-ADI. Sans ces variables, le code est le pas de Lie d'origine avec LOD.
+\end{defi}
+Pour comparer ces choix, on mesure chaque erreur par rapport à une référence bien plus précise que tous.
+
+\begin{defi}[label=def:err]{Erreur de champ}
+\textbf{Idée.} Le plus grand écart à la référence, rapporté à la plus grande valeur de la référence, pour le pire substrat.
+
+\textbf{Objets.}
+\begin{itemize}[leftmargin=*]
+  \item $\rho_s(x)$ : concentration du substrat $s$ dans le voxel $x$ après $15$~min, pour le schéma testé.
+  \item $\rho^{\mathrm{ref}}_s(x)$ : la même avec CN-ADI et \code{exp\_strang} à $\Delta t=0{,}0005$.
+  \item $e_s$ : erreur relative du substrat $s$ (sans unité) ; $e=\max_s e_s$.
+\end{itemize}
+\[
+\cadre{e_s=\frac{\max_x\bigl|\rho_s(x)-\rho^{\mathrm{ref}}_s(x)\bigr|}{\max_x\bigl|\rho^{\mathrm{ref}}_s(x)\bigr|},\qquad e=\max_s e_s}
+\]
+\textbf{Exemple.} Le schéma d'aujourd'hui (LOD, Lie, implicite, $\Delta t=0{,}01$) donne $e=\eLODa\,\%$ : le champ \code{pro} près d'un macrophage est faux d'environ $1{,}5\,\%$ de la plus grande valeur de \code{pro}.
+\end{defi}
+\lire{$e=0$ veut dire la référence elle-même. La valeur d'aujourd'hui, $\eLODa\,\%$, est le point de comparaison : un schéma dont $e$ est inférieure ou égale est au moins aussi précis qu'aujourd'hui. La pente de $\log e$ en fonction de $\log\Delta t$ est l'ordre $p$ : diviser $\Delta t$ par $2$ divise $e$ par $2^p$.}
+
+La propriété suivante donne l'ordre de chaque combinaison.
+
+\begin{prop}[label=prop:order]{Le second ordre demande les deux changements ensemble}
+(i) LOD avec le pas de Lie est du premier ordre. (ii) Changer seulement le pas cellulaire (\code{exp\_strang}) garde le premier ordre, car LOD est du premier ordre. (iii) Changer seulement le solveur (CN-ADI) garde le premier ordre, car le pas de Lie est du premier ordre. (iv) CN-ADI avec \code{exp\_strang} est du second ordre. Conséquence : chaque changement seul divise l'erreur par un facteur constant. Seuls les deux ensemble changent la pente, et donc le $\Delta t$ qui donne l'erreur d'aujourd'hui.
+\end{prop}
+\begin{demo}[prop:order]{les ordres}
+\textbf{Idée de la preuve.} L'ordre d'une composition est le plus petit ordre de ses parties.
+
+\hyp{champs lisses ; $S$, $U$ et $\rho^\ast$ constants pendant un pas ; pas de valeur de Dirichlet (voir la fin).}
+(1) Euler implicite et LOD ont une erreur locale $O(\Delta t^2)$, donc globale $O(\Delta t)$ \citep{yanenko1971}.
+(2) Le découpage de Lie de deux opérateurs qui ne commutent pas a une erreur locale $\tfrac{\Delta t^2}{2}[\mathcal D,\mathcal C]$, donc globale $O(\Delta t)$ ; la forme symétrique annule ce terme et donne $O(\Delta t^2)$ \citep{strang1968}.
+(3) Peaceman--Rachford est du second ordre \citep{peaceman1955} ; le pas cellulaire exact n'a pas d'erreur propre.
+(4) Donc (i) est d'ordre $1$ par (1) ; (ii) d'ordre $1$ par (1) ; (iii) d'ordre $1$ par (2) ; (iv) d'ordre $2$ par (2) et (3).
+
+\textbf{Où cela cesse d'être vrai.} Une valeur de Dirichlet imposée à $t=0$ sur un champ nul est une donnée non lisse : Crank--Nicolson perd alors de l'ordre près du mur \citep{rannacher1984}. \hfill$\square$
+\end{demo}
+\piege{« $e$ est l'erreur des épisodes. » Non : $e$ est mesurée après $15$~min, avec des cellules immobiles. Elle dit quel schéma est plus proche du champ exact. Elle ne dit pas si un épisode change ; la section~\ref{sec:E} le teste.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_accuracy}
+\caption{Erreur de champ $e$ en fonction de $\Delta t$, après $15$~min, sur le banc de test (cellules immobiles aux taux de la configuration). (a)~Sans mur : pire substrat. (b)~Avec le mur \code{drug\_1} de la configuration influx ($D=\Ddrug$~µm$^2$/min, valeur $1$ sur $x_{\min}$) : \code{drug\_1} seul. En (b), \code{drug\_1} n'a pas de source cellulaire, donc le pas cellulaire ne le change pas : les deux courbes LOD sont confondues, ainsi que les deux courbes CN-ADI. Pointillé : erreur d'aujourd'hui. Tirets : pentes $1$ et $2$.}
+\label{fig:accuracy}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Seul CN-ADI avec \code{exp\_strang} est du second ordre} : ordre mesuré $\ordCN$ entre $\Delta t=0{,}01$ et $0{,}05$, contre $\ordLOD$ (LOD), $\ordLODES$ (LOD + \code{exp\_strang}) et $\ordCNimp$ (CN-ADI + implicite).
+  \item \textbf{Il atteint l'erreur d'aujourd'hui à $\Delta t=\dtEqCN$} : $e=\eCNc\,\%$ à $\Delta t=0{,}05$, contre $\eLODa\,\%$ aujourd'hui. LOD + \code{exp\_strang} ne l'atteint qu'à $\Delta t=\dtEqLODES$.
+  \item \textbf{Avec le mur, l'ordre de CN-ADI tombe à $\ordWallCN$} (panneau b), comme attendu pour des données non lisses, mais son erreur reste sous celle d'aujourd'hui jusqu'à $\Delta t=0{,}05$ : $\wCNc\,\%$ contre $\wLODa\,\%$.
+  \item \textbf{Aucune concentration négative} : la plus petite valeur de \code{drug\_1} avec le mur vaut $\wMinCN$ pour CN-ADI.
+\end{itemize}
+\textbf{Conclusion :} sur la seule précision, CN-ADI avec \code{exp\_strang} pourrait tourner à $\Delta t\approx0{,}05$--$0{,}06$. À $\Delta t=0{,}025$, \code{exp\_strang} divise $e$ par deux ($\eLODESb$ contre $\eLODb\,\%$).
+\end{analyse}
+
+\begin{mesure}{erreur de champ, 1 run par point, \code{test\_cell\_step.cpp}, 12 déc.\ 2026}
+Mesuré : grille $63\times63$, $\Delta x=1$~µm, $15$~min, 104 cellules immobiles (64 tumorales, 8 lymphocytes T, 32 macrophages aux maxima des règles $S=10$/min). Un fil. Le calcul est déterministe, donc un run par point suffit. Sans mur, $e$ à $\Delta t=0{,}01$, $0{,}025$, $0{,}05$, $0{,}1$ : LOD $\eLODa$, $\eLODb$, $\eLODc$, $\eLODd\,\%$ ; CN-ADI + \code{exp\_strang} $\eCNa$, $\eCNb$, $\eCNc$, $\eCNd\,\%$. Estimé : $\Delta t$ d'erreur égale, par interpolation log-log.
+\end{mesure}
+
+%==========================================================================
+\section{C. CN-ADI est-il stable avec le mur de Dirichlet de la configuration influx ?}
+\label{sec:C}
+
+La section~\ref{sec:B} a mesuré la précision sur $15$~min. Dans la configuration influx, \code{drug\_1} diffuse vite, et une valeur est imposée sur le mur pendant des épisodes entiers. La stabilité compte alors plus que la précision.
+
+\begin{defi}[label=def:r]{Nombre de maille $r$}
+\textbf{Idée.} La distance de diffusion d'un substrat en un pas de temps, comptée en voxels au carré.
+
+\textbf{Objets.}
+\begin{itemize}[leftmargin=*]
+  \item $D$ : coefficient de diffusion du substrat (µm$^2$/min) ; \code{drug\_1} a $D=\Ddrug$ dans la configuration influx.
+  \item $\Delta x$ : taille d'un voxel (µm) ; $1$ ici.
+  \item $r$ : nombre de maille (sans unité) ; ne dépend pas des cellules.
+\end{itemize}
+\[
+\cadre{r=\frac{D\,\Delta t}{\Delta x^2}}
+\]
+\textbf{Exemple.} \code{drug\_1} à $\Delta t=0{,}05$ : $r=\Ddrug\times0{,}05/1=\rFive$.
+\end{defi}
+\lire{Si $r$ est petit, un pas change peu le champ. Un schéma explicite demande $r\le1/4$ en 2D. Un schéma implicite n'a pas cette limite quand il n'y a pas de valeur de Dirichlet. Le plus grand $\Delta t$ que PhysiGym peut utiliser est $0{,}1$~min (le pas mécanique), donc $r\le3$ pour \code{drug\_1}.}
+
+CN-ADI est implicite aussi, mais il n'est libre de toute limite sur $r$ que lorsqu'il n'y a pas de mur.
+
+\begin{prop}[label=prop:stab]{CN-ADI est stable sans mur, mais n'amortit pas les modes rapides}
+(i) Sans valeur de Dirichlet, chaque mode de Fourier est multiplié à chaque pas par un facteur $g$ avec $|g|\le1$, pour tout $r$. (ii) $|g|\to1$ pour les modes rapides quand $r\to\infty$ : ils ne sont pas amortis (le schéma n'est pas L-stable). (iii) Avec la valeur de mur imposée entre les deux demi-pas, aucune borne de ce type ne tient ; la limite est mesurée (figure~\ref{fig:stab}). Conséquence : l'affirmation habituelle « CN-ADI est inconditionnellement stable » ne vaut pas dans la configuration influx.
+\end{prop}
+\begin{demo}[prop:stab]{le facteur $g$}
+\textbf{Idée de la preuve.} Chaque demi-pas multiplie un mode de Fourier par un rapport de la forme $(1-z)/(1+z)$ avec $z\ge0$.
+
+\hyp{bord périodique ou homogène, de sorte que les modes de Fourier soient vecteurs propres des laplaciens discrets $\delta_x^2$, $\delta_y^2$ et que ceux-ci commutent ; pas de décroissance (elle ne fait qu'ajouter de l'amortissement).}
+(1) Les deux demi-pas sont $(I-\tfrac r2\delta_x^2)\boldsymbol\rho^\ast=(I+\tfrac r2\delta_y^2)\boldsymbol\rho^n$ et $(I-\tfrac r2\delta_y^2)\boldsymbol\rho^{n+1}=(I+\tfrac r2\delta_x^2)\boldsymbol\rho^\ast$ \citep{peaceman1955}.
+(2) Sur un mode de nombres d'onde $(\theta_x,\theta_y)$, $\delta_x^2$ agit comme $-\sigma_x$ avec $\sigma_x=4\sin^2(\theta_x/2)\in[0,4]$ ; de même pour $y$.
+(3) Donc $g=\dfrac{(1-\tfrac r2\sigma_x)(1-\tfrac r2\sigma_y)}{(1+\tfrac r2\sigma_x)(1+\tfrac r2\sigma_y)}$. Chaque facteur a un module au plus $1$, ce qui donne (i).
+(4) Si $\sigma_x,\sigma_y>0$ et $r\to\infty$, chaque facteur tend vers $-1$, donc $|g|\to1$ : (ii).
+
+\textbf{Où cela cesse d'être vrai.} Imposer une valeur de Dirichlet sur $\boldsymbol\rho^\ast$ change le champ intermédiaire ; l'étape (1) n'est plus un produit d'opérateurs qui commutent, et (3) ne s'applique plus. D'où (iii) est une mesure, pas une preuve. \hfill$\square$
+\end{demo}
+\piege{« CN-ADI est inconditionnellement stable, donc tout $\Delta t$ convient. » C'est vrai seulement sans mur. Avec le mur, le champ diverge au-dessus de $r\approx\rStable$. Pour cette raison, le code teste $r$ avant d'utiliser CN-ADI.}
+
+La garde est \code{CN\_ADI\_MAX\_R} $=\guardR$, dans \code{BioFVM\_diffusion\_cn\_adi.cpp}. Si un substrat a $r>\guardR$, le solveur écrit un avertissement et utilise LOD pour ce $\Delta t$. Pour \code{drug\_1}, cela arrive au-dessus de $\Delta t=\guardDt$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_stability}
+\caption{Plus grand $|\rho_{\mathrm{drug\_1}}|$ après $1440$~min avec le mur toujours actif, CN-ADI avec \code{exp\_strang}, garde désactivée, en fonction de $r$. Valeur de mur $1$ : un run stable reste près de $1$. Croix : runs divergents. Zone teintée : intervalle entre le dernier run stable et le premier divergent. Vert : la garde.}
+\label{fig:stab}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Stable jusqu'à $r=\rStable$} ($\Delta t=\dtStable$) : plus grande valeur $\ampStableMax$, un peu au-dessus de la valeur de mur $1$.
+  \item \textbf{Divergent à partir de $r=\rUnstable$} ($\Delta t=\dtUnstable$) : valeurs de l'ordre de $\ampUnstable$.
+  \item \textbf{La garde à $r=\guardR$ est sous la limite mesurée.} À $\Delta t=0{,}05$, $r$ est $\marginGuard$ fois sous la garde et $\marginUnstable$ fois sous la limite.
+\end{itemize}
+\textbf{Conclusion :} pour PhysiGym ($\Delta t\le0{,}1$, donc $r\le3$), CN-ADI reste stable. La garde protège les autres configurations.
+\end{analyse}
+
+\begin{mesure}{stabilité, 1 run par $r$, \code{report\_data.py}, 12 déc.\ 2026}
+Mesuré : banc de la section~\ref{sec:B}, valeur de mur $1$ sur $x_{\min}$ pendant tout le run, $1440$~min, une version compilée sans la garde. Mur coupé à $7{,}5$~min avec $\Delta t\le0{,}2$ : plus petite valeur $\minOffCN$ (aucune valeur négative). Non mesuré : autres grilles, 3D.
+\end{mesure}
+
+%==========================================================================
+\section{D. Pourquoi les premiers épisodes CN-ADI différaient-ils ?}
+\label{sec:D}
+
+Les premiers runs PhysiGym avec CN-ADI ont donné des épisodes plus courts de $\bugSteps$ pas que LOD ($\bugEpisodes$ épisodes) : la tumeur s'échappait plus tôt. La section~\ref{sec:B} ne donne aucune raison à cela. La cause était un bogue dans le gradient, pas le solveur.
+
+\begin{defi}[label=def:grad]{Gradient d'un substrat et ses pas d'indice}
+\textbf{Idée.} Le gradient dans un voxel est la différence entre ses deux voisins, divisée par deux fois la taille du voxel. Le code trouve les voisins en ajoutant un décalage fixe (le pas d'indice) à l'indice.
+
+\textbf{Objets.}
+\begin{itemize}[leftmargin=*]
+  \item $i$ : indice d'un voxel dans le tableau du champ ; le voxel $(x,y)$ a $i=x+y\,n_x$.
+  \item $n_x$ : nombre de voxels en $x$ ; $63$ ici.
+  \item $j_x=1$, $j_y=n_x$ : pas d'indice en $x$ et en $y$ (unités d'indice). Ne dépendent que du maillage.
+  \item $\rho[i]$ : concentration d'un substrat dans le voxel $i$.
+\end{itemize}
+\[
+\cadre{\partial_x\rho\,[i]\approx\frac{\rho[i+j_x]-\rho[i-j_x]}{2\Delta x},\qquad \partial_y\rho\,[i]\approx\frac{\rho[i+j_y]-\rho[i-j_y]}{2\Delta x}}
+\]
+\textbf{Exemple.} Le voxel $(10,20)$ a $i=10+20\times63=1270$ ; ses voisins en $y$ sont $1270\pm63$.
+\end{defi}
+Le code lisait $j_x$ et $j_y$ dans les membres \code{thomas\_i\_jump} et \code{thomas\_j\_jump}.
+
+\begin{prop}[label=prop:bug]{Avec tout solveur autre que LOD, les gradients étaient nuls}
+(i) Seule l'initialisation des solveurs LOD affectait \code{thomas\_*\_jump} ; avec CN-ADI ou le solveur spectral, ils restaient à $0$, donc tous les gradients étaient nuls et la chimiotaxie était coupée. (ii) La correction prend les pas d'indice dans le maillage ; les résultats LOD ne changent pas. Conséquence : tout run CN-ADI ou spectral antérieur avec des cellules mobiles était faux. Les résultats LOD restent valides.
+\end{prop}
+\begin{demo}[prop:bug]{gradient nul, et LOD inchangé}
+\textbf{Idée de la preuve.} Un pas d'indice nul compare un voxel avec lui-même.
+
+\hyp{aucune pour (i) : lecture directe du code (\code{BioFVM\_microenvironment.cpp}, fonctions de gradient).}
+(1) Avec $j_x=0$ : $\rho[i+0]-\rho[i-0]=0$ pour tout $i$ ; de même en $y$.
+(2) L'initialisation LOD fixe \code{thomas\_i\_jump} $=1$ et \code{thomas\_j\_jump} $=n_x$ : les mêmes valeurs que la correction calcule à partir du maillage. L'arithmétique est la même, donc les résultats LOD sont identiques bit à bit (vérifié, voir l'encadré ci-dessous).
+
+\textbf{Où cela cesse d'être vrai.} (2) suppose un maillage régulier ; en 3D le troisième pas d'indice vaut $n_x n_y$, pris aussi dans le maillage. \hfill$\square$
+\end{demo}
+\piege{« CN-ADI change la biologie : les tumeurs s'échappent plus tôt. » L'échappement précoce venait des gradients nuls. Le test qui l'a montré : les cellules s'éloignaient de la référence de $\driftBug$~µm par minute, quel que soit $\Delta t$. Une erreur de pas de temps ne peut pas faire cela, car elle diminue quand $\Delta t$ diminue.}
+
+\begin{mesure}{effet de la correction, projet classique et PhysiGym, journal de session et \code{report\_data.py}, 12 déc.\ 2026}
+Mesuré, distance des cellules à une référence LOD à $\Delta t=0{,}001$ après $3$~min (µm) : LOD $\Delta t=0{,}01$ : $\driftLODa$ ; CN-ADI $\Delta t=0{,}01$ : $\driftCNa$ ; LOD $\Delta t=0{,}05$ : $\driftLODb$ ; CN-ADI $\Delta t=0{,}05$ : $\driftCNb$. LOD avant et après la correction : $\nMatFix/\nMatFix$ fichiers de sortie identiques (cellules mobiles, $60$~min). Mode par défaut du changement de pas cellulaire : $\nMatMoving/\nMatMoving$ (cellules mobiles) et $\nMatStatic/\nMatStatic$ (immobiles) fichiers identiques ; PhysiGym : $\nIdentical/\nSeeds$ épisodes identiques (observations et récompenses).
+\end{mesure}
+
+%==========================================================================
+\section{E. Les épisodes changent-ils ?}
+\label{sec:E}
+
+Les sections~\ref{sec:B} à~\ref{sec:D} montrent que le champ change avec $\Delta t$ et avec le schéma. Pour PhysiGym, la question est de savoir si les épisodes changent.
+
+\begin{defi}[label=def:equiv]{Bras, métriques et différence standardisée}
+\textbf{Idée.} Chaque réglage (« bras ») exécute les mêmes graines et les mêmes actions aléatoires. Pour chaque métrique, on calcule la différence entre la moyenne d'un bras et celle du réglage d'aujourd'hui, et on l'exprime en écarts-types entre graines.
+
+\textbf{Objets.}
+\begin{itemize}[leftmargin=*]
+  \item Bras : A (aujourd'hui, LOD, $\Delta t=0{,}01$), B (LOD, $\Delta t=0{,}025$), ES (LOD + \code{exp\_strang}, $\Delta t=0{,}025$), CN (CN-ADI + \code{exp\_strang}, $\Delta t=0{,}05$).
+  \item Graines $1001$--$1300$ : cellules initiales, graine du simulateur et graine de la politique ; la politique tire des actions uniformes, chacune répétée $6$ pas.
+  \item $L$ : durée de l'épisode (pas gym), plafonnée à $479$ (voir le piège plus bas). $G$ : retour sur les $479$ premiers pas.
+  \item $K=\Kprefix$ : le plus court épisode de tous les bras. $N_{\mathrm{tum}}(K)$ : nombre de cellules tumorales au pas $K$ ; $\bar N_{\mathrm{tum}}$, $\bar N_{\mathrm{M1}}$, $\bar N_{\mathrm{M2}}$ : comptes moyens sur les $K$ premiers pas ; $\bar f_{\mathrm{M2}}$ : fraction moyenne de M2 parmi les macrophages.
+  \item $m_A$, $m_X$ : moyennes sur les \nSeeds{} graines d'une métrique dans A et dans le bras $X$ ; $s_A$, $s_X$ : leurs écarts-types.
+  \item $[\ell,u]$ : intervalle de confiance de Welch à 95\,\% de $m_X-m_A$ \citep{welch1947}.
+\end{itemize}
+\[
+\cadre{d\in\left[\frac{\ell}{s_p},\frac{u}{s_p}\right],\qquad s_p=\sqrt{\frac{s_A^2+s_X^2}{2}}}
+\]
+\textbf{Exemple.} $L$ dans le bras B : $m_A=\mLA$, $m_B=\mLB$ pas, $[\ell,u]=[\loLB,\hiLB]$ pas.
+\end{defi}
+\lire{$d=0$ veut dire aucune différence. $d=0{,}25$ veut dire un quart de la dispersion entre graines. Si tout l'intervalle est dans $[-0{,}25 ; 0{,}25]$, tout effet plus grand est exclu. Nous avons choisi la marge $0{,}25$ après les runs. Les intervalles sont donnés en entier, donc un lecteur peut appliquer une autre marge.}
+
+
+
+\begin{prop}[label=prop:equiv]{Les trois bras sont équivalents à aujourd'hui à $\dMax$ écart-type près}
+(i) Pour les $7$ métriques et les $3$ bras, chaque intervalle de $d$ est dans $[-\dMax ; \dMax]$. (ii) Aucun test de Welch ou de Mann--Whitney n'a $p<\pMinWM$. Conséquence : sur la configuration d'entraînement, $\Delta t=0{,}025$ peut remplacer $\Delta t=0{,}01$ sans changement mesurable des épisodes.
+\end{prop}
+\begin{demo}[prop:equiv]{un intervalle de confiance dans une marge montre l'équivalence}
+\textbf{Idée de la preuve.} L'équivalence est le rejet de « l'effet vaut au moins la marge » de chaque côté \citep{schuirmann1987}.
+
+\hyp{moyennes à peu près normales ($n=\nSeeds$ par bras) ; graines indépendantes.}
+(1) Les deux tests unilatéraux au niveau $\alpha$ rejettent $|m_X-m_A|\ge\delta$ si et seulement si l'intervalle à $(1-2\alpha)$ est dans $[-\delta ; \delta]$.
+(2) Un intervalle à 95\,\% contient l'intervalle à 90\,\%, donc si l'intervalle à 95\,\% est dans la marge, l'équivalence tient à $\alpha=0{,}05$ (conservateur).
+
+\textbf{Où cela cesse d'être vrai.} $L$ a une masse à son maximum ; l'approximation normale est alors médiocre, d'où les tests de Mann--Whitney et de Kolmogorov--Smirnov donnés à côté. La marge n'a pas été fixée avant les runs. \hfill$\square$
+\end{demo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_equivalence}
+\caption{Différence standardisée $d$ (intervalle à 95\,\%) de chaque bras par rapport à aujourd'hui (A), pour chaque métrique de la définition~\ref{def:equiv}, \nSeeds{} graines par bras. Zone teintée : $[-0{,}25 ; 0{,}25]$.}
+\label{fig:equiv}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Chaque intervalle contient $0$}, et la plus grande borne vaut $\dMax$ en valeur absolue.
+  \item \textbf{B} : $L$ $\mLB$ contre $\mLA$ ($p=\pLB$) ; $G$ $\mGB$ contre $\mGA$ ($p=\pGB$).
+  \item \textbf{ES} : $L$ $\mLES$ ($p=\pLES$) ; $G$ $\mGES$ ($p=\pGES$).
+  \item \textbf{CN} : $L$ $\mLCN$ ($p=\pLCN$) ; $G$ $\mGCN$ ($p=\pGCN$) ; son intervalle sur $L$ est le plus décalé, $[\loLCN ; \hiLCN]$ pas.
+\end{itemize}
+\textbf{Conclusion :} sur ces $7$ métriques, aucun bras ne diffère d'aujourd'hui de plus d'un quart d'écart-type.
+\end{analyse}
+
+Un résultat ressemblait à une différence : les durées brutes de CN diffèrent de A (Kolmogorov--Smirnov $p\approx\pKSrawCN$).
+
+\piege{« Les épisodes CN sont plus courts. » La différence n'existe qu'à la limite de temps. Les $\nTruncCN$ épisodes CN qui l'atteignent s'arrêtent à $479$ pas ; les autres s'arrêtent à $480$ (figure~\ref{fig:length}b). Cela résulte de la condition d'arrêt de la boucle de temps, pas des cellules ; la section~F.4 en donne la cause. Avec $L$ plafonnée à $479$, $p=\pLCN$. Vérification : comparer les distributions sous $479$.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_length}
+\caption{Durée d'épisode $L$. (a)~Fonction de répartition empirique des durées brutes des quatre bras (couleurs de la figure~\ref{fig:speed}). (b)~Nombre d'épisodes qui finissent à $479$ et à $480$ pas.}
+\label{fig:length}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Sous $479$ pas, les quatre courbes se superposent} (panneau a).
+  \item \textbf{Aucun épisode CN ne finit à $480$} : $\nAtSeventyNineCN$ finissent à $479$, contre $\nAtEightyA$ à $480$ dans A (panneau b).
+  \item \textbf{Le nombre d'épisodes qui atteignent la limite est proche} : $\nTruncA$ (A) contre $\nTruncCN$ (CN), Fisher $p=\pFisherTrunc$.
+\end{itemize}
+\textbf{Conclusion :} les durées brutes diffèrent d'un pas à la limite, ce qui ne change pas la comparaison.
+\end{analyse}
+
+\begin{mesure}{épisodes, \nSeeds{} graines $\times$ 4 bras, \code{exploration/dt\_seeds/launch.py}, 11--12 déc.\ 2026}
+Mesuré : configuration d'entraînement, observation \code{scalars\_macrophages}, politique aléatoire à graine fixée, au plus $7200$~min ($480$ pas). A et B : extension à HEAD ; ES : extension avec le changement de pas cellulaire ; CN : extension avec la correction du gradient. Son bras par défaut à $\Delta t=0{,}025$ reproduit B sur $\nIdentical/\nSeeds$ graines. Kolmogorov--Smirnov sur $G$ pour CN : $p=\pKSGcn$, un test sur $\nTests$, donc non retenu comme une différence.
+\end{mesure}
+
+%==========================================================================
+\section{F. Mise à jour : où va la partie fixe, et jusqu'où \texorpdfstring{$\Delta t$}{dt} peut-il grandir ?}
+\label{sec:F}
+
+La section~\ref{sec:A} a montré qu'au-delà de $\Delta t=0{,}025$ la partie fixe $R$ prend la plus grande partie du temps. Cette section a été ajoutée le 12 décembre. Elle mesure de quoi $R$ est fait, et le réduit. Elle teste $\Delta t=0{,}05$ et $0{,}1$ avec LOD et \code{exp\_strang}. Elle explique pourquoi certains épisodes s'arrêtent à $479$ pas (section~\ref{sec:E}). Enfin, elle refait les mesures de vitesse de l'annexe de la thèse avec la nouvelle version.
+
+\subsection*{F.1 De quoi est faite la partie fixe ?}
+
+\begin{defi}[label=def:profile]{Profil d'un pas gym}
+\textbf{Idée.} On place des chronomètres autour de chaque partie du pas C++, et on obtient le temps de chaque partie par pas gym.
+
+\textbf{Objets.}
+\begin{itemize}[leftmargin=*]
+  \item diffusion : le solveur BioFVM et la passe des sources et puits, $n=\nB$ fois par pas gym à $\Delta t=0{,}025$ ;
+  \item vitesse : les forces mécaniques entre cellules, toutes les $0{,}1$~min ;
+  \item cellule--cellule : \code{standard\_cell\_cell\_interactions} (phagocytose, attaque, fusion), toutes les $0{,}1$~min ;
+  \item sécrétion, python (observation, récompense et passage Python--C++), reste (phénotype, positions, gradients).
+\end{itemize}
+\textbf{Exemple.} Un épisode a $\nCellsReset$ cellules au reset et environ $\nCellsMean$ en moyenne. Avec un voxel mécanique de $30$~µm, la grille a $3\times3$ voxels.
+\end{defi}
+
+\begin{prop}[label=prop:profile]{Deux tiers de $R$ sont deux boucles mécaniques, et la boucle cellule--cellule est surtout des tirages aléatoires}
+À $\Delta t=0{,}025$, un pas gym coûte $\profTotal$~ms : diffusion $\profDiffusion$, vitesse $\profVelocity$, cellule--cellule $\profCellcell$, python $\profPython$, sécrétion $\profSecretion$, reste $\profRest$~ms. Dans la boucle cellule--cellule, chaque voisin tire jusqu'à quatre nombres aléatoires, même quand la probabilité vaut $0$. Dans cette configuration, tous les taux de phagocytose valent $0$. Conséquence : on peut réduire la partie fixe sans changer le solveur.
+\end{prop}
+\begin{demo}[prop:profile]{chronomètres, et coût d'un tirage}
+\textbf{Idée de la preuve.} Mesurer chaque partie, puis mesurer un tirage aléatoire seul.
+
+\hyp{les chronomètres ne changent pas le code qu'ils mesurent (deux lectures d'horloge par appel).}
+(1) Version chronométrée, graines $0$--$2$, un cœur P : les six parties ci-dessus font $\profTotal$~ms, contre le pas gym mesuré sans chronomètres.
+(2) \code{UniformRandom()} coûte $\rngOld$~ns par tirage : un générateur \code{thread\_local} et une distribution \code{thread\_local} dans une bibliothèque partagée, donc chaque appel lit deux fois la mémoire locale au thread par \code{\_\_tls\_get\_addr}.
+(3) Sans les tirages de probabilité $0$, la boucle cellule--cellule passe de $\cciOld$ à $\cciSkip$~ns par cellule et par appel.
+
+\textbf{Où cela cesse d'être vrai.} Avec beaucoup plus de cellules, les tests de paires et les accès mémoire pèseraient plus que les tirages. \hfill$\square$
+\end{demo}
+
+\subsection*{F.2 Trois changements}
+
+\begin{defi}[label=def:changes]{Le tirage plus rapide, et deux options}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{\code{UniformRandom()} plus rapide, par défaut.} Un seul générateur \code{static thread\_local} et la formule de libstdc++ écrite en clair : $u=\min\!\big(g\cdot2^{-64},\ 1^-\big)$, où $g$ est la sortie 64 bits de \code{mt19937\_64} et $1^-$ le plus grand double inférieur à $1$. Coût $\rngNew$~ns par tirage.
+  \item \textbf{\code{PHYSICELL\_SKIP\_ZERO\_DRAWS=1}, option.} Pas de tirage quand la probabilité est $\le0$ (six tirages de la boucle cellule--cellule).
+  \item \textbf{\code{PHYSICELL\_MECH\_VOXEL=5}, option.} Voxel mécanique de $5$~µm au lieu de $30$~µm.
+\end{itemize}
+\textbf{Exemple.} Boucle des vitesses, ns par cellule et par appel : $30$~µm $\voxThirty$, $15$~µm $\voxFifteen$, $10$~µm $\voxTen$, $5$~µm $\voxFive$, $3{,}5$~µm $\voxThreeHalf$.
+\end{defi}
+\lire{Le premier changement donne exactement les mêmes bits. Les deux options donnent la même loi de probabilité mais une autre suite aléatoire, donc elles demandent une étude de graines (F.3).}
+
+\piege{« Un voxel mécanique plus petit est toujours plus rapide. » La recherche des voisins regarde seulement les $3\times3$ voxels autour d'une cellule. Le voxel doit donc rester plus grand que la plus grande distance d'interaction, environ $\maxInteraction$~µm ici. Sous $5$~µm, le gain s'arrête aussi : $3{,}5$~µm est plus lent. Vérification : le voxel doit valoir au moins deux fois le plus grand rayon multiplié par \code{relative\_maximum\_adhesion\_distance}.}
+
+\begin{mesure}{tirage plus rapide, bit à bit}
+Mesuré : $\rngDraws$ tirages de l'ancien et du nouveau \code{UniformRandom()} avec la même graine, $0$ bit différent (GCC 11, libstdc++ ; libc++ utilise une autre formule). L'extension par défaut reproduit les épisodes du rapport à $\Delta t=0{,}01$ et $0{,}025$ : même longueur et même retour au dernier chiffre sur $\updIdent/\updIdentN$ épisodes.
+\end{mesure}
+
+\subsection*{F.3 \texorpdfstring{$\Delta t$}{dt} peut-il aller à $0{,}05$ ou $0{,}1$ ?}
+
+Cinq bras tournent sur les graines $1001$--$1300$ : A et B comme à la section~\ref{sec:E} ; SV, qui est B avec les deux options ; ES5 et ES10, qui sont LOD avec \code{exp\_strang} à $\Delta t=0{,}05$ et $0{,}1$. Les métriques sont celles de la définition~\ref{def:equiv}, avec deux changements : $K=\updK$, et la durée $L_{\min}$ est en minutes simulées, plafonnée à $7200$ (F.4 explique pourquoi).
+
+\begin{prop}[label=prop:upd]{SV, ES5 et ES10 sont équivalents à aujourd'hui à $\updDMax$ écart-type près}
+(i) Pour les $7$ métriques et les $3$ bras, chaque intervalle de $d$ contre A est dans $[-\updDMax,\updDMax]$ ; SV contre B est dans $[-\updDMaxSVB,\updDMaxSVB]$. (ii) Aucun test de Welch ou de Mann--Whitney n'a $p<\updPMin$, et aucun test de Kolmogorov--Smirnov n'a $p<\updPKSMin$. Conséquence : $\Delta t=0{,}1$ avec \code{exp\_strang} ne change pas les épisodes de façon mesurable, et il est $\updSpESt$ fois plus rapide qu'aujourd'hui.
+\end{prop}
+\begin{demo}[prop:upd]{même test que la proposition~\ref{prop:equiv}}
+\textbf{Idée de la preuve.} Un intervalle de confiance dans la marge rejette un effet plus grand que la marge \citep{schuirmann1987}.
+
+\hyp{comme pour la proposition~\ref{prop:equiv} ; la longueur est comparée en minutes, pas en pas.}
+(1) La figure~\ref{fig:updequiv} donne les $21$ intervalles ; la plus grande borne vaut $\updDMax$.
+(2) $L_{\min}$ : A $\updLA$, SV $\updLSV$, ES5 $\updLESf$, ES10 $\updLESt$~min ; intervalle de ES10 $[\updLloESt,\updLhiESt]$.
+
+\textbf{Où cela cesse d'être vrai.} Configuration d'entraînement seulement ; la marge $0{,}25$ a été choisie après la première étude. \hfill$\square$
+\end{demo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_upd_equivalence}
+\caption{Différence standardisée $d$ (intervalle à 95\,\%) de SV, ES5 et ES10 contre A, \nSeeds{} graines par bras. $L_{\min}$ : longueur d'épisode en minutes simulées, plafonnée à $7200$ ; $G_K$ : retour sur les $K=\updK$ premiers pas. En gris : $[-0{,}25;0{,}25]$.}
+\label{fig:updequiv}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_upd_speed}
+\caption{(a)~Temps par pas gym des cinq bras, \nSeeds{} épisodes chacun (moustaches : 1,5 écart interquartile). (b)~Profil d'un pas gym à $\Delta t=0{,}025$ avant les changements (définition~\ref{def:profile}) ; « cell cell » = cellule--cellule, « velocity » = vitesse, « rest » = reste.}
+\label{fig:updspeed}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{ES10 est $\updSpESt$ fois plus rapide que A} (médiane appariée ; écart interquartile $\updSpLoESt$--$\updSpHiESt$), ES5 $\updSpESf\times$, SV $\updSpSV\times$, B $\updSpB\times$.
+  \item \textbf{Les deux options gagnent $\updSpSVvsB\times$ à $\Delta t=0{,}025$} : $\updMsB\to\updMsSV$~ms. La partie fixe passe de $R=\updR$ à environ $\updRSV$~ms (modèle de la définition~\ref{def:cost}, estimé).
+  \item \textbf{ES10 ne gagne que $\updSpTenVsFive\times$ sur ES5} : le modèle prédit $\updPredTen$~ms à $\Delta t=0{,}1$, proche des $\updMsESt$~ms mesurées ; $R$ domine de nouveau.
+\end{itemize}
+\textbf{Conclusion :} une fois la partie fixe réduite, les gains suivants sont les deux options (sur la partie fixe) et $\Delta t$ jusqu'à $0{,}1$. Au-delà de $0{,}1$, $R$ limite le gain.
+\end{analyse}
+
+\begin{mesure}{cinq bras, \nSeeds{} graines chacun, \code{launch.py}, 12 déc.\ 2026}
+Mesuré : extension par défaut avec le tirage plus rapide ; cinq épisodes en parallèle sur les six cœurs P, ce qui est plus lent que la première étude (A $\updMsA$~ms ici). Médianes : A $\updMsA$, B $\updMsB$, SV $\updMsSV$, ES5 $\updMsESf$, ES10 $\updMsESt$~ms. Les rapports sont appariés par graine, donc la charge s'annule en partie.
+\end{mesure}
+
+\subsection*{F.4 Pourquoi les épisodes s'arrêtent-ils à $479$ ou $477$ pas ?}
+
+\begin{prop}[label=prop:extra]{Chaque pas gym dure $\Delta t_{\mathrm{gym}}+\Delta t$}
+Chaque appel de \code{physicell\_step} fait $n+1$ pas de diffusion ; un pas gym dure donc $15{,}01$~min à $\Delta t=0{,}01$, $15{,}05$ à $0{,}05$ et $15{,}1$ à $0{,}1$. Un épisode coupé par la limite de temps ($7200$~min) a donc $480$, $479$ ou $477$ pas. Conséquence : le nombre de pas à la limite dépend de $\Delta t$, donc il faut comparer les durées en minutes.
+\end{prop}
+\begin{demo}[prop:extra]{le compte à rebours est remis à zéro à chaque appel}
+\textbf{Idée de la preuve.} Compter les itérations de la boucle de \code{custom\_modules/extending/physicellmodule.cpp}.
+
+(1) Chaque appel fixe \code{custom\_countdown = dt\_gym} (ligne 263).
+(2) Le test \code{custom\_countdown < 0.5*diffusion\_dt} (ligne 344) a lieu avant la décrémentation (ligne 408). À l'itération $k$ le compte vaut $15-k\,\Delta t$ ; le test passe donc pour la première fois à $k=n$ : $n+1$ itérations.
+(3) Mesuré : le temps simulé aux trois premiers pas vaut $15$ ; $30{,}1$ ; $45{,}2$ à $\Delta t=0{,}1$ et $15$ ; $30{,}01$ ; $45{,}02$ à $\Delta t=0{,}01$.
+(4) $\lfloor 7200/15{,}1\rfloor+1=477$ ; les longueurs brutes de A et ES10 diffèrent (Kolmogorov--Smirnov $p\updKSrawESt$), les longueurs en minutes non ($p=\updKSminESt$).
+
+\textbf{Où cela cesse d'être vrai.} Le temps de l'observation est lu avant le dernier des $n+1$ pas ; la première observation montre donc $15$~min ; le décalage apparaît à partir du deuxième pas. \hfill$\square$
+\end{demo}
+\piege{« Corriger la boucle, c'est un bogue. » La correction changerait aussi chaque épisode à $\Delta t=0{,}01$, de $0{,}07\,\%$ par pas, et la version utilisée pour la thèse a la même boucle. Vérification : le décider avec la prochaine étude de graines, pas à l'intérieur de celle-ci.}
+
+\subsection*{F.5 Vitesse contre le PhysiCell d'origine, comme dans l'annexe de la thèse}
+
+\input{update_bench_fr}
+
+%==========================================================================
+\input{dtcheck_fr}
+
+%==========================================================================
+\section{Conclusion}
+\label{sec:concl}
+
+Sur la configuration d'entraînement, $\Delta t=0{,}025$ donne les mêmes épisodes qu'aujourd'hui et divise le temps par pas gym par $\spB$. Les schémas plus précis donnent aussi les mêmes épisodes, mais ils apportent peu de vitesse : au-delà de $\Delta t=0{,}025$, la partie fixe du pas gym prend la plus grande partie du temps. Nous avons trouvé et corrigé un bogue qui désactivait la chimiotaxie avec tout solveur autre que LOD. La mise à jour du 12 décembre (section~\ref{sec:F}) va plus loin : $\Delta t=0{,}1$ avec \code{exp\_strang} donne aussi les mêmes épisodes, et il est $\updSpESt$ fois plus rapide qu'aujourd'hui.
+
+\begin{retenir}{Les dix points à retenir}
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=1.6em,itemsep=4pt]
+  \item \textbf{Avec LOD, un $\Delta t$ plus grand peut coûter de la précision, mais jamais de la sûreté.} Les pas implicites restent positifs et bornés pour tout $\Delta t$. Le découpage décale l'état stationnaire de $O(\Delta t)$, et seulement près des cellules.
+  \item \textbf{$\Delta t=0{,}025$ est $\spB$ fois plus rapide.} Médiane des rapports appariés sur \nSeeds{} épisodes, $\msA\to\msB$~ms par pas gym.
+  \item \textbf{Le gain dû à $\Delta t$ seul vaut au plus $\amdahl\times$.} La partie fixe $R=\costR$~ms reste (estimé).
+  \item \textbf{Seul CN-ADI avec \code{exp\_strang} est du second ordre.} Ordre mesuré $\ordCN$ ; chaque changement seul reste près de $1$.
+  \item \textbf{Il égale la précision d'aujourd'hui à $\Delta t=\dtEqCN$.} Sur le banc ; LOD + \code{exp\_strang} à $\dtEqLODES$.
+  \item \textbf{CN-ADI diverge avec un mur au-dessus de $r\approx\rStable$.} Une garde à $r=\guardR$ revient à LOD ; PhysiGym demande $r\le3$.
+  \item \textbf{Hors LOD, les gradients étaient nuls.} Corrigé ; LOD inchangé bit à bit ($\nMatFix/\nMatFix$ fichiers).
+  \item \textbf{Les épisodes ne changent pas.} Pour trois bras et $7$ métriques, chaque intervalle de $d$ est dans $\pm\dMax$.
+  \item \textbf{CN-ADI à $\Delta t=0{,}05$ ne gagne que $\gainCNvsB\,\%$ sur $\Delta t=0{,}025$.} $\spCN\times$ contre $\spB\times$.
+  \item \textbf{À la limite de temps, ses épisodes s'arrêtent à $479$ pas au lieu de $480$.} C'est un effet de la condition d'arrêt ($\nAtSeventyNineCN/\nTruncCN$ épisodes), pas des cellules (section~F.4).
+\end{enumerate}
+\end{retenir}
+
+\begin{retenir}{Mise à jour du 12 décembre : six points}
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=1.6em,itemsep=4pt]
+  \item \textbf{Deux boucles mécaniques font deux tiers de la partie fixe.} Vitesse $\profVelocity$ et cellule--cellule $\profCellcell$ sur $\profTotal$~ms à $\Delta t=0{,}025$ (mesuré).
+  \item \textbf{Le tirage aléatoire est plus rapide et donne les mêmes bits.} $\rngOld\to\rngNew$~ns par tirage ; $\updIdent/\updIdentN$ épisodes identiques.
+  \item \textbf{$\Delta t=0{,}1$ avec \code{exp\_strang} est équivalent et $\updSpESt$ fois plus rapide qu'aujourd'hui.} Chaque intervalle de $d$ dans $\pm\updDMax$, trois bras.
+  \item \textbf{Les deux options donnent $\updSpSVvsB\times$ de plus à $\Delta t=0{,}025$, avec des épisodes équivalents.} \code{PHYSICELL\_SKIP\_ZERO\_DRAWS=1}, \code{PHYSICELL\_MECH\_VOXEL=5}.
+  \item \textbf{Un pas gym dure $15+\Delta t$~min.} C'est pourquoi les épisodes s'arrêtent à $479$ ou $477$ pas à la limite de temps.
+  \item \textbf{Contre le PhysiCell d'origine : $\ldOGainOne\times$ sur notre modèle, $\pjGNewOne\times$ sur les projets exemples.} Un thread ; $\ldOGainTwelve\times$ avec douze environnements des deux côtés.
+\end{enumerate}
+\end{retenir}
+
+\begin{retenir}{Section G : quatre points}
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=1.6em,itemsep=4pt]
+  \item \textbf{Un $\Delta t$ ne demande pas d'étude de graines si son erreur de champ est au plus celle du réglage par défaut de PhysiCell.} Le test utilise des cellules immobiles et une référence convergée (étapes 1--3, définition~\ref{def:algo}). Cette affirmation vaut pour tout modèle.
+  \item \textbf{Pour notre modèle : CN-ADI jusqu'à $\Delta t=\dcBestCn$, \code{exp\_strang} jusqu'à $\dcBestEs$.} $\Delta t=0{,}1$ avec \code{exp\_strang} a $e=\dcEse\,\%$, contre $\dcThr\,\%$. Il repose sur l'étude de graines (étape 4), et vaut pour ce modèle seulement.
+  \item \textbf{$\dcNGain$ des $\dcN$ projets exemples acceptent un $\Delta t$ plus grand.} Accélération mesurée $\dcGainGeoRun\times$ (moyenne géométrique sur ces $\dcNRun$), jusqu'à $\dcGainMax\times$. Les $\dcNNone$ autres ont $r=2{,}5$ à $\Delta t=0{,}01$, et aucun schéma n'aide.
+  \item \textbf{Le champ par défaut de PhysiCell est loin du champ exact pour les substrats rapides.} $e_0$ va de $\dcEprojMin$ à $\dcEprojMax\,\%$ sur les projets exemples. L'erreur se trouve dans les voxels des cellules qui sécrètent.
+\end{enumerate}
+\end{retenir}
+
+\paragraph{Gains des 11 et 12 décembre.} Le tableau~\ref{tab:gains} rassemble les accélérations de ce rapport. Dans la partie haute, chaque rapport compare deux réglages sur les mêmes graines, dans une même étude. Les temps absolus diffèrent entre les deux jours (réglage d'aujourd'hui : $\msA$~ms le 11 décembre, $\updMsA$~ms le 12 décembre avec cinq épisodes en parallèle), donc seuls les rapports peuvent être comparés. La partie basse compare avec le PhysiCell d'origine. Les lignes marquées « estimé » multiplient deux rapports ; elles n'ont pas été exécutées.
+
+\begin{table}[H]
+\centering\small
+\caption{Accélérations des 11 et 12 décembre. « Équivalent » : tout intervalle de $d$ dans $\pm0{,}25$ sur $300$ graines appariées (sections~\ref{sec:E} et~\ref{sec:F}) ; « étape 3 » : accepté sans étude de graines (section~\ref{sec:G}).}
+\label{tab:gains}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{2.0cm}r>{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule
+changement & jour & résultats & accélération & justifié par\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Notre modèle, temps par pas gym, contre le réglage actuel (LOD, $\Delta t=0{,}01$), mesuré}}\\
+\code{UniformRandom} plus rapide (défaut) & 12 déc. & mêmes bits & $\ldNewVsOld\times$ & $\ldSteps$ pas identiques\\
+LOD, $\Delta t=0{,}025$ & 11 déc. & équivalent & $\spB$--$\updSpB\times$ & étude de graines\\
+LOD + \code{exp\_strang}, $\Delta t=0{,}025$ & 11 déc. & équivalent & $\spES\times$ & étude de graines\\
+CN-ADI + \code{exp\_strang}, $\Delta t=0{,}05$ & 11 déc. & équivalent & $\spCN\times$ & étude de graines et étape 3\\
+LOD, $\Delta t=0{,}025$ + les deux options & 12 déc. & équivalent & $\updSpSV\times$ & étude de graines\\
+LOD + \code{exp\_strang}, $\Delta t=0{,}05$ & 12 déc. & équivalent & $\updSpESf\times$ & étude de graines seule\\
+LOD + \code{exp\_strang}, $\Delta t=0{,}1$ & 12 déc. & équivalent & $\updSpESt\times$ & étude de graines seule, ce modèle\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Contre le PhysiCell d'origine}}\\
+nouvelle version, notre modèle, 1 env / 12 envs & 12 déc. & mêmes récompenses & $\ldOGainOne$ / $\ldOGainTwelve\times$ & mesuré\\
+nouvelle version + les deux options, notre modèle, 1 env & 12 déc. & équivalent & $\ldSGainOne\times$ & mesuré sur deux runs\\
+nouvelle version $\times$ CN-ADI, $\Delta t=0{,}05$ & -- & équivalent & $\approx8\times$ & estimé : $\ldOGainOne\times\spCN$\\
+nouvelle version $\times$ \code{exp\_strang}, $\Delta t=0{,}1$ & -- & équivalent & $\approx12\times$ & estimé : $\ldOGainOne\times\updSpESt$\\
+idem + les deux options à $\Delta t=0{,}1$ & -- & non testé & $\approx16\times$ & modèle de coût ; options testées à $\Delta t=0{,}025$ seulement\\
+nouvelle version, $\pjN$ projets exemples, 1 / 6 / 12 threads & 12 déc. & comme la version de la thèse & $\pjGNewOne$ / $\pjGNewSix$ / $\pjGNewTwelve\times$ & mesuré, moyenne géométrique\\
+$\Delta t$ plus grand, $\dcNRun$ projets exemples & 12 déc. & étape 3 & $\dcGainGeoRun\times$ (max $\dcGainMax$) & mesuré, 1 thread ; $\dcGainGeoAll\times$ sur les $\pjN$\\
+\bottomrule
+\end{tabular}
+\end{table}
+\lire{La nouvelle version elle-même ajoute peu ($\ldNewVsOld\times$ sur notre modèle, $\pjNewOldOne\times$ sur les projets exemples). Les grands facteurs viennent de la version de la thèse ($\ldOGainOne\times$) et de $\Delta t$. À $\Delta t=0{,}1$, la partie fixe (mécanique, $\updRSV$--$\updR$~ms par pas gym) prend la plus grande partie du temps, donc $\Delta t=0{,}1$ ne gagne que $\updSpTenVsFive\times$ sur $\Delta t=0{,}05$. Les gains suivants doivent venir de la mécanique.}
+
+\paragraph{Limites.} Les études de graines utilisent seulement la configuration d'entraînement. Dans la configuration influx (\code{drug\_1} avec $D=\Ddrug$ et un mur), trois graines par bras sur les E-cores ont donné les retours $\influxRetA$ (A) et $\influxRetB$ (CN) ; trois graines ne suffisent pas pour décider. Tous les temps viennent d'un seul portable ; aux sections~\ref{sec:A} à~\ref{sec:E}, six épisodes tournaient en parallèle. Le test de précision utilise des cellules immobiles. Nous avons choisi la marge $0{,}25$ après les runs. L'étape 3 teste un seul état (le pire cas ou un instantané), avec des cellules immobiles.
+
+\paragraph{Suite.}
+\begin{enumerate}[label=(\arabic*),nosep]
+  \item Faire une étude de graines sur la configuration influx : A contre B (et CN), \nSeeds{} graines.
+  \item Valider (commit) la correction du gradient. Elle est nécessaire quel que soit $\Delta t$.
+  \item Utiliser $\Delta t=0{,}025$ pour l'entraînement, ou $\Delta t=0{,}1$ avec \code{exp\_strang}, que la section~\ref{sec:F} a aussi trouvé équivalent.
+  \item Décider, avec une étude de graines, s'il faut corriger les $n+1$ pas par pas gym (section~\ref{sec:F}).
+  \item Exécuter les étapes 1--3 sur plusieurs instantanés par projet, et utiliser CN-ADI à $\Delta t=\dcBestCn$ là où l'étape 3 l'accepte.
+  \item Si CN-ADI est gardé, mettre les valeurs de Dirichlet dans les résolutions tridiagonales, pour supprimer l'instabilité.
+\end{enumerate}
+
+\bibliographystyle{plainnat}
+\bibliography{dt_solver}
+
+\appendix
+\section{Glossaire}
+\begin{center}\small
+\begin{tabular}{@{}l p{8.6cm} l@{}}
+\toprule
+symbole & sens & unité\\
+\midrule
+$\Delta t$ & pas de temps de diffusion & min\\
+$\Delta t_{\mathrm{gym}}$ & temps simulé d'un pas gym ($15$) & min\\
+$n$ & pas de diffusion par pas gym, $\Delta t_{\mathrm{gym}}/\Delta t$ & --\\
+$c$, $R$ & temps réel d'un pas de diffusion ; du reste d'un pas gym & ms\\
+$T(n)$ & temps réel d'un pas gym & ms\\
+$\rho$, $\rho^\ast$ & concentration ; densité de saturation de la sécrétion & unités de substrat\\
+$S$, $U$ & taux de sécrétion et d'absorption d'une cellule & 1/min\\
+$\nu$ & volume de la cellule sur volume du voxel & --\\
+$k$, $a$ & taux de relaxation $\nu(S+U)$ ; source $\nu S\rho^\ast$ & 1/min ; unités/min\\
+$h$ & sous-pas du pas cellulaire ($\Delta t$ ou $\Delta t/2$) & min\\
+$\mathcal D$, $\mathcal C$ & pas de diffusion ; pas cellulaire & --\\
+$e_s$, $e$ & erreur relative de champ du substrat $s$ ; pire substrat & --\\
+$D$, $\Delta x$ & coefficient de diffusion ; taille du voxel & µm$^2$/min ; µm\\
+$r$ & nombre de maille $D\Delta t/\Delta x^2$ & --\\
+$g$, $\sigma$ & facteur d'amplification d'un mode de Fourier ; symbole de $-\delta^2$ & --\\
+$j_x$, $j_y$, $n_x$ & pas d'indice ; voxels en $x$ & --\\
+$L$, $G$, $K$ & durée d'épisode (plafonnée à $479$) ; retour ; préfixe commun ($\Kprefix$) & pas ; -- ; pas\\
+$N_{\mathrm{tum}}$, $\bar N$, $\bar f_{\mathrm{M2}}$ & nombre de cellules tumorales ; comptes moyens ; fraction M2 moyenne & cellules ; cellules ; --\\
+$d$, $s_p$ & différence standardisée ; écart-type commun & -- ; unité de la métrique\\
+$W_q$, $E_q$ & volume de la cellule $q$ ; son export net & µm$^3$ ; unités$\cdot$µm$^3$/min\\
+$c_1$, $c_2$ & coefficients LOD $D\Delta t/\Delta x^2$ et $\lambda\Delta t/2$ & --\\
+$\tau_D$, $\tau_{\mathrm{dom}}$, $\tau_\lambda$, $\tau_k$ & échelles de temps : un voxel, tout le domaine, décroissance, relaxation cellulaire & min\\
+$A$, $K$, $\mathbf a$ & matrice de diffusion--décroissance ; diagonale des taux cellulaires ; sources cellulaires & 1/min ; 1/min ; unités/min\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{État au 12 décembre 2026 : code et fichiers}
+\label{sec:etat}
+Cette annexe donne les fichiers au 12 décembre, et ne sera plus à jour plus tard. Le reste du rapport ne dépend pas d'elle.
+
+\paragraph{Code, non validé (pas de commit).} \code{BioFVM\_basic\_agent.\{h,cpp\}} (modes du pas cellulaire, \code{BIOFVM\_CELL\_STEP} $\in\{$\code{implicit}, \code{exp}, \code{implicit\_strang}, \code{exp\_strang}$\}$) ; \code{BioFVM\_microenvironment.cpp} (passe de Strang, choix de \code{cn\_adi}, correction du gradient) ; \code{BioFVM\_diffusion\_cn\_adi.\{h,cpp\}} (nouveau, \code{BIOFVM\_SOLVER=cn\_adi}) ; \code{Makefile}, \code{custom\_modules/extending/setup.py} ; \code{BioFVM/tests/test\_cell\_step.cpp} ; \code{exploration/\{dt\_seeds,cell\_step,second\_order\}/}. Le comportement par défaut est inchangé quand les deux variables ne sont pas définies.
+
+\paragraph{Code de la mise à jour, non validé.} \code{core/PhysiCell\_utilities.\{h,cpp\}} (\code{UniformRandom()} plus rapide, \code{mechanics\_voxel\_size\_setting()}, \code{skip\_zero\_probability\_draws()}) ; \code{core/PhysiCell\_standard\_models.cpp} (\code{bernoulli\_draw}) ; \code{main.cpp}, \code{main\_timed.cpp}, \code{custom\_modules/extending/physicellmodule.cpp} (taille du voxel) ; \code{exploration/dt\_seeds/\{update\_data,make\_update\_figures\}.py} ; \code{exploration/perf\_bench/rebench\_2026-12-12/}.
+
+\paragraph{Code de la section~\ref{sec:G}, non validé.} \code{exploration/dt\_check/} : \code{dt\_check\_harness.cpp} et \code{build.sh} (banc sur le fichier XML du projet), \code{dt\_check.py} (étapes 1--3), \code{run\_samples.py}, \code{bench\_accepted.py}, \code{make\_figures.py}. Résultats dans \code{exploration/output/dt\_check/} ; \code{data/dtcheck\_*.json} gardent ce dont le rapport a besoin.
+
+\paragraph{Données.} Les fichiers d'épisodes de la section~\ref{sec:E} étaient dans le dossier temporaire de la session et ont été perdus lors d'un redémarrage ; \code{data/episodes.csv} garde ce dont le rapport a besoin. Ceux de la section~\ref{sec:F} sont dans \code{exploration/output/accel\_2026-12-12/runs} (ignoré par git) ; \code{data/*\_update.csv} et \code{data/bench\_*.json} gardent ce dont le rapport a besoin.
+
+\paragraph{Incident.} Une première compilation a lancé \code{make} (cible \code{all}), qui a réinstallé l'extension dans \code{\textasciitilde/.local} avec \code{pip3 install --force-reinstall}. Le venv du projet n'a pas été touché. Utiliser \code{make classic} dans les copies de travail.
+
+\end{document}

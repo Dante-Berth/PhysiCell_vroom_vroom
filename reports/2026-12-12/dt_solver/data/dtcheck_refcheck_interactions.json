@@ -1,0 +1,780 @@
+{
+ "project": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/interactions",
+ "config": "/home/disc/a.bertin/Documents/Git/bench_projects2/enh/interactions/config/PhysiCell_settings.xml",
+ "cells": "exploration/output/dt_check/samples/interactions/snapshot_run/final.xml",
+ "n_cells": 966,
+ "T": 15.0,
+ "two_d": true,
+ "dt_project": 0.01,
+ "times": {
+  "dt_diffusion": 0.01,
+  "dt_mechanics": 0.1,
+  "dt_phenotype": 6.0
+ },
+ "intervals": {
+  "full_data interval": 180.0,
+  "SVG interval": 180.0
+ },
+ "rules_file": null,
+ "n_rules": 0,
+ "substrates": [
+  {
+   "name": "resource",
+   "D": 100000.0,
+   "decay": 0.1,
+   "dirichlet": false
+  },
+  {
+   "name": "toxin",
+   "D": 100.0,
+   "decay": 0.1,
+   "dirichlet": false
+  },
+  {
+   "name": "quorum",
+   "D": 1000.0,
+   "decay": 0.1,
+   "dirichlet": false
+  },
+  {
+   "name": "pro-inflammatory",
+   "D": 1000.0,
+   "decay": 0.01,
+   "dirichlet": false
+  },
+  {
+   "name": "debris",
+   "D": 1000.0,
+   "decay": 0.1,
+   "dirichlet": false
+  }
+ ],
+ "types": [
+  {
+   "name": "bacteria",
+   "volume": 500.0,
+   "secretion": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uptake": [
+    30.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "export": [
+    0.0,
+    100.0,
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "blood vessel",
+   "volume": 2494.0,
+   "secretion": [
+    1000.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uptake": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "export": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "stem",
+   "volume": 2494.0,
+   "secretion": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uptake": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "export": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "differentiated",
+   "volume": 2494.0,
+   "secretion": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uptake": [
+    10.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "export": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "macrophage",
+   "volume": 3000.0,
+   "secretion": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uptake": [
+    5.0,
+    0.0,
+    0.0,
+    0.0,
+    5.0
+   ],
+   "export": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "CD8+ T cell",
+   "volume": 3000.0,
+   "secretion": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uptake": [
+    5.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "export": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "neutrophil",
+   "volume": 1000.0,
+   "secretion": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uptake": [
+    5.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "export": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "indicators": {
+  "0.01": {
+   "substrates": [
+    {
+     "name": "resource",
+     "r": 2.5,
+     "lambda_dt": 0.001
+    },
+    {
+     "name": "toxin",
+     "r": 0.0025,
+     "lambda_dt": 0.001
+    },
+    {
+     "name": "quorum",
+     "r": 0.025,
+     "lambda_dt": 0.001
+    },
+    {
+     "name": "pro-inflammatory",
+     "r": 0.025,
+     "lambda_dt": 0.0001
+    },
+    {
+     "name": "debris",
+     "r": 0.025,
+     "lambda_dt": 0.001
+    }
+   ],
+   "cells": [
+    {
+     "name": "bacteria",
+     "nu": 0.0625,
+     "k": 1.875,
+     "k_dt": 0.01875
+    },
+    {
+     "name": "blood vessel",
+     "nu": 0.31175,
+     "k": 311.75,
+     "k_dt": 3.1175
+    },
+    {
+     "name": "stem",
+     "nu": 0.31175,
+     "k": 0.31175,
+     "k_dt": 0.0031175000000000005
+    },
+    {
+     "name": "differentiated",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.031175
+    },
+    {
+     "name": "macrophage",
+     "nu": 0.375,
+     "k": 1.875,
+     "k_dt": 0.01875
+    },
+    {
+     "name": "CD8+ T cell",
+     "nu": 0.375,
+     "k": 1.875,
+     "k_dt": 0.01875
+    },
+    {
+     "name": "neutrophil",
+     "nu": 0.125,
+     "k": 0.625,
+     "k_dt": 0.00625
+    }
+   ]
+  },
+  "0.02": {
+   "substrates": [
+    {
+     "name": "resource",
+     "r": 5.0,
+     "lambda_dt": 0.002
+    },
+    {
+     "name": "toxin",
+     "r": 0.005,
+     "lambda_dt": 0.002
+    },
+    {
+     "name": "quorum",
+     "r": 0.05,
+     "lambda_dt": 0.002
+    },
+    {
+     "name": "pro-inflammatory",
+     "r": 0.05,
+     "lambda_dt": 0.0002
+    },
+    {
+     "name": "debris",
+     "r": 0.05,
+     "lambda_dt": 0.002
+    }
+   ],
+   "cells": [
+    {
+     "name": "bacteria",
+     "nu": 0.0625,
+     "k": 1.875,
+     "k_dt": 0.0375
+    },
+    {
+     "name": "blood vessel",
+     "nu": 0.31175,
+     "k": 311.75,
+     "k_dt": 6.235
+    },
+    {
+     "name": "stem",
+     "nu": 0.31175,
+     "k": 0.31175,
+     "k_dt": 0.006235000000000001
+    },
+    {
+     "name": "differentiated",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.06235
+    },
+    {
+     "name": "macrophage",
+     "nu": 0.375,
+     "k": 1.875,
+     "k_dt": 0.0375
+    },
+    {
+     "name": "CD8+ T cell",
+     "nu": 0.375,
+     "k": 1.875,
+     "k_dt": 0.0375
+    },
+    {
+     "name": "neutrophil",
+     "nu": 0.125,
+     "k": 0.625,
+     "k_dt": 0.0125
+    }
+   ]
+  },
+  "0.025": {
+   "substrates": [
+    {
+     "name": "resource",
+     "r": 6.25,
+     "lambda_dt": 0.0025000000000000005
+    },
+    {
+     "name": "toxin",
+     "r": 0.00625,
+     "lambda_dt": 0.0025000000000000005
+    },
+    {
+     "name": "quorum",
+     "r": 0.0625,
+     "lambda_dt": 0.0025000000000000005
+    },
+    {
+     "name": "pro-inflammatory",
+     "r": 0.0625,
+     "lambda_dt": 0.00025
+    },
+    {
+     "name": "debris",
+     "r": 0.0625,
+     "lambda_dt": 0.0025000000000000005
+    }
+   ],
+   "cells": [
+    {
+     "name": "bacteria",
+     "nu": 0.0625,
+     "k": 1.875,
+     "k_dt": 0.046875
+    },
+    {
+     "name": "blood vessel",
+     "nu": 0.31175,
+     "k": 311.75,
+     "k_dt": 7.79375
+    },
+    {
+     "name": "stem",
+     "nu": 0.31175,
+     "k": 0.31175,
+     "k_dt": 0.007793750000000001
+    },
+    {
+     "name": "differentiated",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.0779375
+    },
+    {
+     "name": "macrophage",
+     "nu": 0.375,
+     "k": 1.875,
+     "k_dt": 0.046875
+    },
+    {
+     "name": "CD8+ T cell",
+     "nu": 0.375,
+     "k": 1.875,
+     "k_dt": 0.046875
+    },
+    {
+     "name": "neutrophil",
+     "nu": 0.125,
+     "k": 0.625,
+     "k_dt": 0.015625
+    }
+   ]
+  },
+  "0.05": {
+   "substrates": [
+    {
+     "name": "resource",
+     "r": 12.5,
+     "lambda_dt": 0.005000000000000001
+    },
+    {
+     "name": "toxin",
+     "r": 0.0125,
+     "lambda_dt": 0.005000000000000001
+    },
+    {
+     "name": "quorum",
+     "r": 0.125,
+     "lambda_dt": 0.005000000000000001
+    },
+    {
+     "name": "pro-inflammatory",
+     "r": 0.125,
+     "lambda_dt": 0.0005
+    },
+    {
+     "name": "debris",
+     "r": 0.125,
+     "lambda_dt": 0.005000000000000001
+    }
+   ],
+   "cells": [
+    {
+     "name": "bacteria",
+     "nu": 0.0625,
+     "k": 1.875,
+     "k_dt": 0.09375
+    },
+    {
+     "name": "blood vessel",
+     "nu": 0.31175,
+     "k": 311.75,
+     "k_dt": 15.5875
+    },
+    {
+     "name": "stem",
+     "nu": 0.31175,
+     "k": 0.31175,
+     "k_dt": 0.015587500000000002
+    },
+    {
+     "name": "differentiated",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.155875
+    },
+    {
+     "name": "macrophage",
+     "nu": 0.375,
+     "k": 1.875,
+     "k_dt": 0.09375
+    },
+    {
+     "name": "CD8+ T cell",
+     "nu": 0.375,
+     "k": 1.875,
+     "k_dt": 0.09375
+    },
+    {
+     "name": "neutrophil",
+     "nu": 0.125,
+     "k": 0.625,
+     "k_dt": 0.03125
+    }
+   ]
+  },
+  "0.1": {
+   "substrates": [
+    {
+     "name": "resource",
+     "r": 25.0,
+     "lambda_dt": 0.010000000000000002
+    },
+    {
+     "name": "toxin",
+     "r": 0.025,
+     "lambda_dt": 0.010000000000000002
+    },
+    {
+     "name": "quorum",
+     "r": 0.25,
+     "lambda_dt": 0.010000000000000002
+    },
+    {
+     "name": "pro-inflammatory",
+     "r": 0.25,
+     "lambda_dt": 0.001
+    },
+    {
+     "name": "debris",
+     "r": 0.25,
+     "lambda_dt": 0.010000000000000002
+    }
+   ],
+   "cells": [
+    {
+     "name": "bacteria",
+     "nu": 0.0625,
+     "k": 1.875,
+     "k_dt": 0.1875
+    },
+    {
+     "name": "blood vessel",
+     "nu": 0.31175,
+     "k": 311.75,
+     "k_dt": 31.175
+    },
+    {
+     "name": "stem",
+     "nu": 0.31175,
+     "k": 0.31175,
+     "k_dt": 0.031175000000000005
+    },
+    {
+     "name": "differentiated",
+     "nu": 0.31175,
+     "k": 3.1175,
+     "k_dt": 0.31175
+    },
+    {
+     "name": "macrophage",
+     "nu": 0.375,
+     "k": 1.875,
+     "k_dt": 0.1875
+    },
+    {
+     "name": "CD8+ T cell",
+     "nu": 0.375,
+     "k": 1.875,
+     "k_dt": 0.1875
+    },
+    {
+     "name": "neutrophil",
+     "nu": 0.125,
+     "k": 0.625,
+     "k_dt": 0.0625
+    }
+   ]
+  }
+ },
+ "reference": {
+  "ref_dt": 0.0002,
+  "richardson": true,
+  "error_of_h_run": 0.004667516714440265
+ },
+ "threshold": 0.30463737313950773,
+ "e_project": 0.30463737313950773,
+ "rows": [
+  {
+   "scheme": "default",
+   "dt": 0.01,
+   "step1": [],
+   "e": 0.30463737313950773,
+   "e_by_substrate": {
+    "resource": 0.30463737313950773,
+    "toxin": 0.004545916063043211,
+    "quorum": 0.025365161125497596,
+    "pro-inflammatory": 0.006992672177715361,
+    "debris": 0.02590307425696264
+   },
+   "min_rel": 0.0,
+   "seconds": 0.167325775,
+   "speed": 1.0,
+   "step3": true
+  },
+  {
+   "scheme": "default",
+   "dt": 0.02,
+   "step1": [],
+   "e": 0.46787272882641734,
+   "e_by_substrate": {
+    "resource": 0.46787272882641734,
+    "toxin": 0.009095459441070876,
+    "quorum": 0.050883101062610715,
+    "pro-inflammatory": 0.01394798053786399,
+    "debris": 0.05201681688811175
+   },
+   "min_rel": 0.0,
+   "seconds": 0.087283301,
+   "speed": 1.9170422415623354,
+   "step3": false
+  },
+  {
+   "scheme": "default",
+   "dt": 0.025,
+   "step1": [],
+   "e": 0.5246075597656598,
+   "e_by_substrate": {
+    "resource": 0.5246075597656598,
+    "toxin": 0.01137158190974551,
+    "quorum": 0.06369566084931576,
+    "pro-inflammatory": 0.017409016511706125,
+    "debris": 0.0651462077578471
+   },
+   "min_rel": 0.0,
+   "seconds": 0.066658065,
+   "speed": 2.510210504910396,
+   "step3": false
+  },
+  {
+   "scheme": "default",
+   "dt": 0.05,
+   "step1": [],
+   "e": 0.6876736177014703,
+   "e_by_substrate": {
+    "resource": 0.6876736177014703,
+    "toxin": 0.022765544379299636,
+    "quorum": 0.12824317780924688,
+    "pro-inflammatory": 0.03451505615251494,
+    "debris": 0.13143077399463232
+   },
+   "min_rel": 0.0,
+   "seconds": 0.031780089,
+   "speed": 5.265113480330405,
+   "step3": false
+  },
+  {
+   "scheme": "default",
+   "dt": 0.1,
+   "step1": [],
+   "e": 0.8069502961649901,
+   "e_by_substrate": {
+    "resource": 0.8069502961649901,
+    "toxin": 0.045618690389559235,
+    "quorum": 0.2593618747600174,
+    "pro-inflammatory": 0.06751578862256304,
+    "debris": 0.26652750426638894
+   },
+   "min_rel": 0.0,
+   "seconds": 0.016620431,
+   "speed": 10.067475085333227,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.01,
+   "step1": [],
+   "e": 0.25755572975359714,
+   "e_by_substrate": {
+    "resource": 0.25755572975359714,
+    "toxin": 0.0017791421630504913,
+    "quorum": 0.01047920721963313,
+    "pro-inflammatory": 0.0026939317534657504,
+    "debris": 0.010749550041395894
+   },
+   "min_rel": 0.0,
+   "seconds": 0.202944392,
+   "speed": 0.824490755083294,
+   "step3": true
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.02,
+   "step1": [],
+   "e": 0.42459855860315837,
+   "e_by_substrate": {
+    "resource": 0.42459855860315837,
+    "toxin": 0.0035619839527641184,
+    "quorum": 0.021111237616708824,
+    "pro-inflammatory": 0.005470041701928835,
+    "debris": 0.021720241040664584
+   },
+   "min_rel": 0.0,
+   "seconds": 0.122405732,
+   "speed": 1.3669766298199173,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.025,
+   "step1": [],
+   "e": 0.48085719524744513,
+   "e_by_substrate": {
+    "resource": 0.48085719524744513,
+    "toxin": 0.004454782784011585,
+    "quorum": 0.026480859285880225,
+    "pro-inflammatory": 0.006886017911757458,
+    "debris": 0.027281758222081214
+   },
+   "min_rel": 0.0,
+   "seconds": 0.102836317,
+   "speed": 1.6271078144504145,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.05,
+   "step1": [],
+   "e": 0.6467303639165836,
+   "e_by_substrate": {
+    "resource": 0.6467303639165836,
+    "toxin": 0.008932399269447435,
+    "quorum": 0.05381385242957082,
+    "pro-inflammatory": 0.014205560663995287,
+    "debris": 0.05575945848966421
+   },
+   "min_rel": 0.0,
+   "seconds": 0.054157579,
+   "speed": 3.089609581698621,
+   "step3": false
+  },
+  {
+   "scheme": "exp_strang",
+   "dt": 0.1,
+   "step1": [],
+   "e": 0.7783685584614368,
+   "e_by_substrate": {
+    "resource": 0.7783685584614368,
+    "toxin": 0.0179542207284469,
+    "quorum": 0.1105043380884501,
+    "pro-inflammatory": 0.02973806866880512,
+    "debris": 0.1153719624948721
+   },
+   "min_rel": 0.0,
+   "seconds": 0.025053293,
+   "speed": 6.678793681932351,
+   "step3": false
+  }
+ ],
+ "largest_dt": {
+  "default": 0.01,
+  "exp_strang": 0.01
+ },
+ "wall_s": 6.298284530639648
+}

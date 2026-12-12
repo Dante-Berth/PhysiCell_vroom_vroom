@@ -1,0 +1,72 @@
+% Section G de dt_solver_fr.tex ; nombres dans dtcheck_macros.tex (exploration/dt_check/make_figures.py)
+\section{G. Comment choisir \texorpdfstring{$\Delta t$}{dt} pour un projet PhysiCell quelconque ?}
+\label{sec:G}
+
+La section~\ref{sec:F} accepte $\Delta t=0{,}1$ pour notre modèle parce qu'une étude de graines ne trouve aucune différence dans les épisodes. Un examinateur posera deux questions : pourquoi cette valeur, et tiendrait-elle pour un autre modèle ? Cette section donne une méthode en quatre étapes, de la moins chère à la plus chère. Un script, \code{exploration/dt\_check/dt\_check.py}, exécute les trois premières. Nous l'appliquons à notre modèle et aux $\dcN$ projets exemples de PhysiCell de la section~\ref{sec:F}.
+
+\begin{defi}[label=def:algo]{Les quatre étapes pour choisir $\Delta t$}
+\textbf{Idée.} Rejeter un schéma et un $\Delta t$ le plus tôt et le moins cher possible. Les accepter sans étude de graines seulement s'ils sont au moins aussi précis que le réglage que le projet utilise déjà.
+
+\textbf{Objets.}
+\begin{itemize}[leftmargin=*]
+  \item Un candidat : un schéma (\code{default} : LOD et pas cellulaire implicite ; \code{exp\_strang} : LOD et pas cellulaire exact symétrique ; \code{cn\_adi} : CN-ADI et \code{exp\_strang}) et un $\Delta t$ dans $\{0{,}01 ; 0{,}02 ; 0{,}025 ; 0{,}05 ; 0{,}1\}$.
+  \item $\Delta t_0$ : le $\Delta t$ du projet (\code{dt\_diffusion}, $0{,}01$ dans tous les projets ici), avec le schéma par défaut.
+  \item $e$ : l'erreur de champ de la définition~\ref{def:err}, après $T=\dcT$~min avec des cellules immobiles, contre une référence $\rho^{\mathrm{ref}}=2\rho_h-\rho_{2h}$ (extrapolation de Richardson de LOD avec \code{exp\_strang}, $h=\dcRefDt$~min). $e_0$ : l'erreur de $\Delta t_0$ avec le schéma par défaut.
+  \item $\varepsilon=0{,}01\,\%$ : un plancher, pour les champs qui ne dépendent pas de $\Delta t$.
+  \item Les cellules du test : soit le pire cas (plus grands taux permis par le fichier XML et les règles), soit un instantané d'un vrai run (positions, volumes, taux et champ d'une sortie enregistrée).
+\end{itemize}
+\textbf{Étapes.}
+\begin{enumerate}[leftmargin=*,label=\arabic*.]
+  \item \textbf{Admissibilité} (fichier XML, sans run) : $\Delta t\le\Delta t_{\text{méca}}$ ; $\Delta t$ divise $\Delta t_{\text{méca}}$, $\Delta t_{\text{phén}}$, les intervalles de sauvegarde et $\Delta t_{\mathrm{gym}}$. Pour CN-ADI : un domaine 2D et $r_s=D_s\Delta t/\Delta x^2\le1$ pour chaque substrat (positivité, propriété~\ref{prop:safe}).
+  \item \textbf{Indicateurs} (fichier XML et règles, sans run) : $r_s$, $\lambda_s\Delta t$ et $k\Delta t$ pour chaque type de cellule (définition~\ref{def:scales}). Ils ne décident rien. Ils montrent d'où viendra l'erreur.
+  \item \textbf{Test strict du champ} (de quelques secondes à quelques minutes) : le candidat passe si
+  \[
+  \cadre{e(\text{schéma},\Delta t)\le\max\bigl(e_0,\ \varepsilon\bigr)\quad\text{et}\quad\min\rho\ge0}
+  \]
+  \item \textbf{Équivalence des sorties} (des heures) : seulement pour un candidat qui échoue à l'étape 3 et qui vaut son coût. Faire un test d'équivalence sur graines appariées, sur les observables d'intérêt, avec une marge fixée avant les runs (section~\ref{sec:E}). Un candidat accepté à cette étape vaut seulement pour ce modèle et ces observables.
+\end{enumerate}
+\textbf{Exemple.} Notre modèle : l'étape 3 accepte \code{exp\_strang} jusqu'à $\Delta t=\dcBestEs$ et CN-ADI jusqu'à $\Delta t=\dcBestCn$. $\Delta t=0{,}1$ avec \code{exp\_strang} échoue à l'étape 3 ($e=\dcEse\,\%$ contre $\dcThr\,\%$), et seule l'étape 4 l'accepte (section~\ref{sec:F}).
+\end{defi}
+
+\begin{prop}[label=prop:algo]{Ce que garantit un succès aux étapes 1--3, et ce qu'il ne garantit pas}
+Pour un candidat qui passe les étapes 1--3 : (i) le champ reste positif et borné à chaque pas (LOD), ou tant que $r\le1$ (CN-ADI). (ii) Sur l'état testé, son champ est au moins aussi proche du champ exact que le champ que le projet calcule aujourd'hui, à deux fois l'erreur de la référence près. (iii) Il ne garantit pas que les épisodes sont inchangés : le champ d'aujourd'hui a aussi une erreur $e_0>0$, et les règles peuvent amplifier un petit changement. Conséquence : un succès ne demande pas d'étude de graines, car son affirmation est « pas moins précis que le réglage déjà accepté », et cela vaut pour tout modèle. Un échec demande l'étape 4, dont l'affirmation est limitée à un modèle.
+\end{prop}
+\begin{demo}[prop:algo]{une comparaison avec le réglage déjà accepté}
+\textbf{Idée de la preuve.} Comparer les deux erreurs à la même référence, et borner l'erreur de la référence.
+
+\hyp{cellules immobiles (taux et positions fixes pendant $T$) ; l'état testé représente les états d'un run ; la référence est dans le domaine où l'extrapolation de Richardson retire le terme du premier ordre.}
+(1) (i) est la propriété~\ref{prop:safe} : l'étape 1 impose $r\le1$ à CN-ADI ; LOD n'a besoin de rien.
+(2) Notons $\rho^\ast$ le champ exact et $\eta=\max|\rho^{\mathrm{ref}}-\rho^\ast|/\max|\rho^{\mathrm{ref}}|$. Par l'inégalité triangulaire, l'erreur vraie du candidat est au plus $e+\eta$, et l'erreur vraie du réglage actuel est au moins $e_0-\eta$. Donc $e\le e_0$ donne une erreur vraie au plus $e_0^{\mathrm{vraie}}+2\eta$ : (ii).
+(3) $\eta$ est plus petit que l'erreur du run à $h$ seul, que l'outil donne : $\dcRefErr\,\%$ pour notre modèle contre un seuil de $\dcThr\,\%$ ; au plus $\dcRefRatioMax$ fois le seuil sur les projets exemples. Une référence cinq fois plus fine ($h=0{,}0002$) donne le même $e_0$ sur les trois projets aux plus grandes erreurs : $\dcFineWorm$, $\dcFineInter$ et $\dcFineCbr\,\%$, contre $\dcCoarseWorm$, $\dcCoarseInter$ et $\dcCoarseCbr\,\%$.
+(4) La décision ne dépend pas de $T$ : sur notre modèle, $T=5$, $15$ et $60$~min donnent le même plus grand $\Delta t$ pour les trois schémas ($e_0=\dcThrTfive$, $\dcThr$, $\dcThrTsixty\,\%$). C'est la propriété~\ref{prop:steady} : l'erreur de découpage est un décalage près des cellules ; elle ne grandit pas avec le temps.
+(5) (iii) : l'erreur de champ n'est pas une observable des épisodes ; la section~\ref{sec:F} montre un candidat dont $e$ vaut plus de cinq fois $e_0$ et dont les épisodes sont équivalents, donc la réciproque ne tient pas non plus.
+
+\textbf{Où cela cesse de tenir.} Cellules qui bougent et taux qui changent pendant $T$ ; un état loin de celui testé (utiliser plusieurs instantanés) ; les taux fixés par du code C++ ne sont vus qu'en mode instantané ; $e$ est un maximum sur tout le champ, donc il est dominé par les voxels des cellules qui sécrètent. \hfill$\square$
+\end{demo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_dtcheck}
+\caption{Étapes 1--3 de la définition~\ref{def:algo}. (a)~Notre modèle, cellules du pire cas ($\dcNcellsProp$ cellules, maxima des règles) : erreur de champ $e$ après $\dcT$~min en fonction de $\Delta t$ ; plein : passe l'étape 3 ; tirets : seuil $e_0$. (b)~Les $\dcN$ projets exemples, cellules et champ d'un instantané d'un vrai run : plus grand $\Delta t$ qui passe les étapes 1--3 pour chaque schéma (croix : aucun, pas même $0{,}01$) ; à droite : accélération mesurée du projet entier à son plus grand $\Delta t$ accepté (un thread ; « -- » : aucun $\Delta t$ plus grand accepté).}
+\label{fig:dtcheck}
+\end{figure}
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Notre modèle : \code{exp\_strang} passe jusqu'à $\Delta t=\dcBestEs$, CN-ADI jusqu'à $\dcBestCn$} (panneau a). Le programme de test de la section~\ref{sec:B} donnait les mêmes valeurs ($\dtEqLODES$ et $\dtEqCN$) par un autre chemin de code : le script charge le vrai fichier XML avec l'analyseur de PhysiCell.
+  \item \textbf{$\dcNTriv$ projets ont un champ qui ne dépend pas de $\Delta t$} (\dcListTriv). À l'instantané, aucune cellule n'échange de substrat avec le champ, donc tout $\Delta t$ passe. Le reste du run fixe alors leur accélération : $\dcGainTempl\times$ pour \code{template}, mais seulement $\dcGainMech\times$ pour \code{mechano}, où la mécanique prend la plus grande partie du temps.
+  \item \textbf{$\dcNNone$ projets n'acceptent aucun $\Delta t$ plus grand} (\dcListNone). Chacun a un substrat avec $D=10^5$~µm$^2$/min sur $\Delta x=20$~µm, donc $r=2{,}5$ dès $\Delta t=0{,}01$. L'erreur vient du pas de diffusion, pas du pas cellulaire : dans \code{cancer\_biorobots}, \code{exp\_strang} donne $\dcCbrEsA\,\%$ contre $\dcCbrDefA\,\%$. L'étape 1 exclut CN-ADI.
+  \item \textbf{CN-ADI donne le gain dans $\dcNCn$ projets} (\dcListCn), avec $\Delta t$ de $0{,}025$ à $0{,}1$. Accélération mesurée du projet entier : $\dcGainEpi\times$ (\code{episode}), $\dcGainPpf\times$ (\code{pred\_prey\_farmer}), $\dcGainBio\times$ (\code{biorobots}). Pour \code{physimess}, elle n'est que de $\dcGainPmess\times$ ; là, la diffusion est probablement une petite part du temps (non mesuré).
+  \item \textbf{L'erreur du réglage par défaut de PhysiCell n'est pas petite} : $e_0$ va de $\dcEprojMin$ à $\dcEprojMax\,\%$ (médiane $\dcEprojMed\,\%$, la plus grande pour $\dcEprojMaxName$). Au-dessus de $100\,\%$, la sécrétion d'un pas est encore dans le voxel de la cellule quand le champ est lu. C'est le décalage $\Delta t\,A\,\mathbf a$ de la propriété~\ref{prop:steady}, rendu grand par un grand $\Delta t\,D/\Delta x^2$.
+\end{itemize}
+\textbf{Conclusion :} avec la règle stricte, $\dcNGain$ des $\dcN$ projets exemples acceptent un $\Delta t$ plus grand sans étude de graines ; la moyenne géométrique des accélérations mesurées est $\dcGainGeoRun\times$ sur les $\dcNRun$ projets qui gagnent, et $\dcGainGeoAll\times$ sur les $\dcN$.
+\end{analyse}
+
+\piege{« L'étape 3 rejette $\Delta t=0{,}1$ pour notre modèle, donc la section~\ref{sec:F} est fausse. » L'étape 3 est une condition suffisante, pas nécessaire. La section~\ref{sec:F} montre des épisodes équivalents avec une erreur de champ de $\dcEse\,\%$, plus de cinq fois celle d'aujourd'hui. Les deux résultats ne se contredisent pas, car ils n'affirment pas la même chose. Vérification : dans la thèse, présenter $\Delta t=0{,}1$ comme « équivalent sur ces métriques pour ce modèle » (étape 4), et CN-ADI à $\Delta t=0{,}05$ comme « pas moins précis que le réglage par défaut de PhysiCell » (étape 3).}
+
+\piege{« L'accélération dans le programme de test est celle du projet. » Le programme de test mesure seulement la diffusion et les sources des cellules. Pour notre modèle, \code{exp\_strang} à $\Delta t=0{,}1$ est $\dcHarnessSpeedEsTen\times$ plus rapide dans le programme de test, mais seulement $\updSpESt\times$ par pas gym (section~\ref{sec:F}). Vérification : citer le temps du projet entier, comme dans le panneau (b).}
+
+\lire{\textbf{Quoi écrire pour un examinateur.} « Nous utilisons $\Delta t$ et le schéma $X$ parce que (1) le schéma est positif et stable à ce $\Delta t$ (propriété~\ref{prop:safe}), et (2) sur des cellules immobiles, son erreur de champ est au plus celle du réglage par défaut de PhysiCell, contre une référence convergée (définition~\ref{def:algo}, étape 3). » Quand (2) échoue : « \ldots\ et les observables sont équivalentes à $\delta$ écarts-types près sur $n$ graines appariées (étape 4) ; cette affirmation est limitée à ce modèle. »}
+
+\begin{mesure}{étapes 1--3 et vitesse, \code{exploration/dt\_check/}, 12 déc.\ 2026}
+Mesuré : \code{dt\_check\_harness} compilé depuis les sources actuelles (\code{build.sh}) ; un run par point (déterministe), un thread par run sur les cœurs E. Notre modèle : $\dcNcellsProp$ cellules (64 tumorales, 8 lymphocytes T, 32 macrophages) à des positions aléatoires, maxima des règles. Projets d'exemple : instantané au temps simulé de la mesure de la section~\ref{sec:F} (jusqu'à $\dcNcellsMax$ cellules) ; vérification la plus longue $\dcWallMax$~s (\dcWallMaxName, 3D). Vitesse : les binaires de la section~\ref{sec:F}, la même charge, un thread sur un cœur P, réglage du projet et réglage accepté alternés, $5$ répétitions, rapport des médianes. D'autres programmes étaient actifs (un indexeur de fichiers et l'éditeur), donc les rapports sous environ $1{,}1$ ne sont pas significatifs.
+\end{mesure}
