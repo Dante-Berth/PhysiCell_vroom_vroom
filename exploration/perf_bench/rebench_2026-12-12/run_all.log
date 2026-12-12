@@ -1,0 +1,113 @@
+== 1 ladder: manuscript vroom (A) vs new vroom (B), our model sam. 12 déc. 2026 06:52:22 CET
+rep 1 A:   17.99 pas/s (1000 pas en 55.6 s)
+rep 1 B:   18.82 pas/s (1000 pas en 53.1 s)
+rep 2 B:   19.02 pas/s (1000 pas en 52.6 s)
+rep 2 A:   18.57 pas/s (1000 pas en 53.9 s)
+rep 3 A:   18.91 pas/s (1000 pas en 52.9 s)
+rep 3 B:   19.40 pas/s (1000 pas en 51.5 s)
+contrôle A_vs_B : 1000 premiers pas identiques, écart max 0
+contrôle A_vs_A : 1000 premiers pas identiques, écart max 0
+contrôle B_vs_B : 1000 premiers pas identiques, écart max 0
+
+niveau envs           pas/s  1000 pas    gain
+A         1    18.49 ±  0.46     54.1s   1.00×
+B         1    19.08 ±  0.29     52.4s   1.03×
+
+écrit : /home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/perf_bench/rebench_2026-12-12/ladder_enh_vs_enh2.json
+== 2 ladder: original (A, E) vs new vroom (B, C), 12 envs sam. 12 déc. 2026 06:58:17 CET
+rep 1 A:    4.26 pas/s (1000 pas en 234.9 s)
+rep 1 B:   20.64 pas/s (1000 pas en 48.4 s)
+rep 1 C:   89.19 pas/s (996 pas en 11.2 s)
+rep 1 E:   18.15 pas/s (996 pas en 54.9 s)
+rep 2 B:   18.72 pas/s (1000 pas en 53.4 s)
+rep 2 C:   85.13 pas/s (996 pas en 11.7 s)
+rep 2 E:   17.88 pas/s (996 pas en 55.7 s)
+rep 2 A:    4.13 pas/s (1000 pas en 242.4 s)
+rep 3 C:   89.41 pas/s (996 pas en 11.1 s)
+rep 3 E:   18.23 pas/s (996 pas en 54.6 s)
+rep 3 A:    4.14 pas/s (1000 pas en 241.5 s)
+rep 3 B:   20.31 pas/s (1000 pas en 49.2 s)
+contrôle A_vs_B : 84 premiers pas identiques, écart max 22.1
+contrôle A_vs_A : 1000 premiers pas identiques, écart max 0
+contrôle B_vs_B : 1000 premiers pas identiques, écart max 0
+
+niveau envs           pas/s  1000 pas    gain
+A         1     4.17 ±  0.07    239.6s   1.00×
+B         1    19.89 ±  1.03     50.3s   4.77×
+C        12    87.91 ±  2.41     11.4s  21.06×
+E        12    18.09 ±  0.18     55.3s   4.33×
+
+écrit : /home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/perf_bench/rebench_2026-12-12/ladder_orig_vs_enh2.json
+== 3 ladder: manuscript vroom (A) vs new vroom + opt-ins (B, C) sam. 12 déc. 2026 07:19:19 CET
+rep 1 A:   19.78 pas/s (1000 pas en 50.6 s)
+rep 1 B:   22.89 pas/s (1000 pas en 43.7 s)
+rep 1 C:   97.89 pas/s (996 pas en 10.2 s)
+rep 2 B:   21.80 pas/s (1000 pas en 45.9 s)
+rep 2 C:   93.69 pas/s (996 pas en 10.6 s)
+rep 2 A:   18.82 pas/s (1000 pas en 53.1 s)
+rep 3 C:   93.29 pas/s (996 pas en 10.7 s)
+rep 3 A:   18.53 pas/s (1000 pas en 54.0 s)
+rep 3 B:   22.27 pas/s (1000 pas en 44.9 s)
+contrôle A_vs_B : 0 premiers pas identiques, écart max 37.1
+contrôle A_vs_A : 1000 premiers pas identiques, écart max 0
+contrôle B_vs_B : 1000 premiers pas identiques, écart max 0
+
+niveau envs           pas/s  1000 pas    gain
+A         1    19.04 ±  0.65     52.5s   1.00×
+B         1    22.32 ±  0.55     44.8s   1.17×
+C        12    94.96 ±  2.55     10.5s   4.99×
+
+écrit : /home/disc/a.bertin/Documents/Git/PhysiCell_vroom_vroom/exploration/perf_bench/rebench_2026-12-12/ladder_enh_vs_enh2_optin.json
+== 4 sample projects sam. 12 déc. 2026 07:26:04 CET
+t= 1 asymmetric_division  orig    4.68s  enh    0.42s  enh2    0.42s  enh2skip    0.38s  gain enh2/enh 1.000
+t= 1 biorobots            orig   12.03s  enh    2.54s  enh2    2.62s  enh2skip    2.34s  gain enh2/enh 0.968
+t= 1 cancer_biorobots     orig   11.97s  enh    4.11s  enh2    4.18s  enh2skip    3.58s  gain enh2/enh 0.984
+t= 1 cancer_immune        orig   21.19s  enh    6.58s  enh2    6.63s  enh2skip    6.18s  gain enh2/enh 0.993
+t= 1 celltypes3           orig   11.26s  enh    3.51s  enh2    3.61s  enh2skip    3.31s  gain enh2/enh 0.972
+t= 1 custom_division      orig    2.02s  enh    0.37s  enh2    0.35s  enh2skip    0.33s  gain enh2/enh 1.047
+t= 1 episode              orig   11.94s  enh    2.32s  enh2    2.27s  enh2skip    2.27s  gain enh2/enh 1.022
+t= 1 heterogeneity        orig   12.72s  enh    3.94s  enh2    3.96s  enh2skip    3.46s  gain enh2/enh 0.996
+t= 1 immune_function      orig    3.42s  enh    0.95s  enh2    0.95s  enh2skip    0.92s  gain enh2/enh 1.000
+t= 1 interactions         orig   15.79s  enh    7.98s  enh2    8.02s  enh2skip    7.10s  gain enh2/enh 0.996
+t= 1 mechano              orig    8.67s  enh    3.27s  enh2    3.29s  enh2skip    2.90s  gain enh2/enh 0.995
+t= 1 physimess            orig   12.40s  enh   12.62s  enh2   12.63s  enh2skip   12.72s  gain enh2/enh 0.999
+t= 1 pred_prey_farmer     orig   11.60s  enh    2.99s  enh2    2.97s  enh2skip    2.86s  gain enh2/enh 1.005
+t= 1 rules_sample         orig   11.54s  enh    6.30s  enh2    6.25s  enh2skip    5.76s  gain enh2/enh 1.008
+t= 1 template             orig   10.91s  enh    1.05s  enh2    1.05s  enh2skip    1.03s  gain enh2/enh 1.000
+t= 1 virus_macrophage     orig   13.27s  enh    7.46s  enh2    7.50s  enh2skip    7.18s  gain enh2/enh 0.993
+t= 1 worm                 orig    6.88s  enh    1.87s  enh2    1.89s  enh2skip    1.79s  gain enh2/enh 0.991
+t= 6 asymmetric_division  orig    2.50s  enh    0.60s  enh2    0.57s  enh2skip    0.57s  gain enh2/enh 1.061
+t= 6 biorobots            orig    4.26s  enh    1.40s  enh2    1.40s  enh2skip    1.33s  gain enh2/enh 1.000
+t= 6 cancer_biorobots     orig    4.56s  enh    1.84s  enh2    2.05s  enh2skip    2.17s  gain enh2/enh 0.895
+t= 6 cancer_immune        orig   10.05s  enh    2.41s  enh2    2.44s  enh2skip    2.36s  gain enh2/enh 0.987
+t= 6 celltypes3           orig    6.54s  enh    3.66s  enh2    3.98s  enh2skip    4.08s  gain enh2/enh 0.920
+t= 6 custom_division      orig    1.92s  enh    0.77s  enh2    0.75s  enh2skip    0.73s  gain enh2/enh 1.022
+t= 6 episode              orig    6.48s  enh    2.00s  enh2    2.06s  enh2skip    1.77s  gain enh2/enh 0.974
+t= 6 heterogeneity        orig    4.10s  enh    1.74s  enh2    1.55s  enh2skip    1.55s  gain enh2/enh 1.120
+t= 6 immune_function      orig    2.81s  enh    0.97s  enh2    0.92s  enh2skip    0.90s  gain enh2/enh 1.055
+t= 6 interactions         orig    6.04s  enh    4.06s  enh2    3.58s  enh2skip    3.49s  gain enh2/enh 1.135
+t= 6 mechano              orig    3.41s  enh    1.32s  enh2    1.49s  enh2skip    1.35s  gain enh2/enh 0.887
+t= 6 physimess            orig    3.19s  enh    3.51s  enh2    3.71s  enh2skip    3.36s  gain enh2/enh 0.946
+t= 6 pred_prey_farmer     orig    6.28s  enh    2.65s  enh2    2.75s  enh2skip    3.47s  gain enh2/enh 0.964
+t= 6 rules_sample         orig    4.39s  enh    2.44s  enh2    2.60s  enh2skip    2.25s  gain enh2/enh 0.935
+t= 6 template             orig    4.87s  enh    1.60s  enh2    1.58s  enh2skip    1.62s  gain enh2/enh 1.011
+t= 6 virus_macrophage     orig    5.76s  enh    4.01s  enh2    3.76s  enh2skip    3.64s  gain enh2/enh 1.067
+t= 6 worm                 orig    3.85s  enh    1.37s  enh2    1.35s  enh2skip    1.32s  gain enh2/enh 1.012
+t=12 asymmetric_division  orig    3.42s  enh    1.32s  enh2    1.30s  enh2skip    1.22s  gain enh2/enh 1.012
+t=12 biorobots            orig    6.08s  enh    2.42s  enh2    2.47s  enh2skip    2.47s  gain enh2/enh 0.979
+t=12 cancer_biorobots     orig    6.28s  enh    3.51s  enh2    3.39s  enh2skip    3.37s  gain enh2/enh 1.035
+t=12 cancer_immune        orig   11.29s  enh    2.67s  enh2    2.67s  enh2skip    2.90s  gain enh2/enh 1.000
+t=12 celltypes3           orig    8.75s  enh    5.89s  enh2    5.53s  enh2skip    5.36s  gain enh2/enh 1.066
+t=12 custom_division      orig    2.46s  enh    1.32s  enh2    1.43s  enh2skip    1.25s  gain enh2/enh 0.919
+t=12 episode              orig   10.82s  enh    3.91s  enh2    3.72s  enh2skip    3.91s  gain enh2/enh 1.051
+t=12 heterogeneity        orig    4.89s  enh    2.31s  enh2    2.72s  enh2skip    2.64s  gain enh2/enh 0.847
+t=12 immune_function      orig    3.44s  enh    2.24s  enh2    1.69s  enh2skip    1.67s  gain enh2/enh 1.325
+t=12 interactions         orig    7.25s  enh    4.73s  enh2    4.40s  enh2skip    4.35s  gain enh2/enh 1.074
+t=12 mechano              orig    3.78s  enh    2.13s  enh2    2.08s  enh2skip    1.49s  gain enh2/enh 1.026
+t=12 physimess            orig    2.84s  enh    2.90s  enh2    3.10s  enh2skip    3.04s  gain enh2/enh 0.936
+t=12 pred_prey_farmer     orig    9.19s  enh    4.83s  enh2    5.08s  enh2skip    4.10s  gain enh2/enh 0.952
+t=12 rules_sample         orig    4.49s  enh    2.30s  enh2    2.54s  enh2skip    2.21s  gain enh2/enh 0.905
+t=12 template             orig    6.88s  enh    2.75s  enh2    2.76s  enh2skip    2.94s  gain enh2/enh 0.995
+t=12 virus_macrophage     orig    5.83s  enh    4.46s  enh2    5.09s  enh2skip    4.80s  gain enh2/enh 0.876
+t=12 worm                 orig    3.69s  enh    2.27s  enh2    2.69s  enh2skip    1.85s  gain enh2/enh 0.842
+BENCHDONE sam. 12 déc. 2026 08:07:22 CET
