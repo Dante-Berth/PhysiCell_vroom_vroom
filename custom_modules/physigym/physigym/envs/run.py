@@ -1947,6 +1947,13 @@ if __name__ == "__main__":
     )
     parser.add_argument("--action_mode", type=str, default="full")
     parser.add_argument(
+        "--dose_max",
+        type=float,
+        default=1.0,
+        help="Upper bound of the commanded dose (default 1). 0.063 = 1/15.9: the uniform "
+        "action then costs what the largest targeted disc costs.",
+    )
+    parser.add_argument(
         "--heuristic_radius",
         type=float,
         default=10.0,
@@ -2052,6 +2059,7 @@ if __name__ == "__main__":
         "action_delta_max": _action_delta_max,
         "frequence_episode_test": args.frequence_episode_test,
         "action_mode": args.action_mode,
+        "dose_max": args.dose_max,
     }
 
     if args.resume_warmup > 0 and not (args.resume and b_async_actor):
