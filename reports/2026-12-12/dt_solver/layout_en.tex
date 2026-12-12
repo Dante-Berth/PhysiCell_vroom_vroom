@@ -1,0 +1,32 @@
+% included by dt_solver_en.tex, section F.6; numbers from layout_macros.tex
+\subsection*{F.6 How many environments, on which cores?}
+\label{sec:layout}
+The processor (i7-13800H) has six fast P-cores, each with two hyperthreads, and eight slower E-cores. We measured the total speed of the vectorized environment of our model for four placements. The vector environment is synchronous: each step waits for the slowest environment.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+placement & envs & steps/s, total & ms per step, one env & ratio to row 1\\
+\midrule
+12 envs, 1 thread, two per P-core (default) & 12 & \layHTSps$\pm$\layHTSd & \layHTMs & $1$\\
+12 envs, 1 thread, 6 P-cores + 6 E-cores & 12 & \layPESps$\pm$\layPESd & \layPEMs & \layPERelMin--\layPERelMax\\
+6 envs, 1 thread, one per P-core & 6 & \layPSps$\pm$\layPSd & \layPMs & \layPRelMin--\layPRelMax\\
+6 envs, 2 threads, one P-core each & 6 & \layPTSps$\pm$\layPTSd & \layPTMs & \layPTRelMin--\layPTRelMax\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Six environments collect about as many steps as twelve.} Each one then steps about twice as fast (\layPMs{} against \layHTMs~ms).
+  \item \textbf{E-cores make the twelve-environment run slower}, probably because every step waits for the slowest core (not measured separately).
+  \item \textbf{A second thread gives no measurable gain}: \layPTvsP$\times$ on the mean.
+\end{itemize}
+\textbf{Conclusion:} for the same total speed, use six environments with one thread each when you want shorter episodes in wall time, twelve when the learner needs more episodes in parallel.
+\end{analyse}
+
+\piege{``\code{threads\_per\_env} sets the number of threads.'' In \code{vectorized.py} it does not: the value is replaced by (CPUs $-$ \code{rl\_threads}) / environments. With $20$ CPUs, \code{rl\_threads}${}=5$ and six environments, each one gets two threads.}
+
+\begin{mesure}{layouts, 12 Dec.\ 2026, \code{exploration/perf\_bench/layout\_2026-12-12/}}
+Measured: \code{bench\_layout.py}, \laySteps{} environment steps per run, \layReps{} repeats in rotated order, new build, random actions, no learner; each environment process pinned to the CPUs of its row. Other programs were active: the first repeat was $20$--$25\,\%$ slower in every row except the last, so ratios are taken within one repeat (last column: minimum--maximum).
+\end{mesure}

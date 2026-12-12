@@ -1,0 +1,32 @@
+% included by dt_solver_fr.tex, section F.6; numbers from layout_macros.tex
+\subsection*{F.6 Combien d'environnements, et sur quels cœurs ?}
+\label{sec:layout}
+Le processeur (i7-13800H) a six cœurs P rapides, chacun avec deux hyperthreads, et huit cœurs E plus lents. Nous avons mesuré la vitesse totale de l'environnement vectorisé de notre modèle pour quatre placements. L'environnement vectorisé est synchrone : chaque pas attend l'environnement le plus lent.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+placement & envs & pas/s, total & ms/pas, 1 env & rapport\\
+\midrule
+12 envs, 1 thread, deux par cœur P (défaut) & 12 & \layHTSps$\pm$\layHTSd & \layHTMs & $1$\\
+12 envs, 1 thread, 6 cœurs P + 6 cœurs E & 12 & \layPESps$\pm$\layPESd & \layPEMs & \layPERelMin--\layPERelMax\\
+6 envs, 1 thread, un par cœur P & 6 & \layPSps$\pm$\layPSd & \layPMs & \layPRelMin--\layPRelMax\\
+6 envs, 2 threads, un cœur P chacun & 6 & \layPTSps$\pm$\layPTSd & \layPTMs & \layPTRelMin--\layPTRelMax\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{analyse}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Six environnements collectent environ autant de pas que douze.} Chacun avance alors environ deux fois plus vite (\layPMs{} contre \layHTMs~ms).
+  \item \textbf{Les cœurs E ralentissent le run à douze environnements}, probablement parce que chaque pas attend le cœur le plus lent (non mesuré séparément).
+  \item \textbf{Un deuxième thread ne donne pas de gain mesurable} : \layPTvsP$\times$ en moyenne.
+\end{itemize}
+\textbf{Conclusion :} pour la même vitesse totale, utiliser six environnements à un thread pour des épisodes plus courts en temps réel, douze quand l'apprentissage demande plus d'épisodes en parallèle.
+\end{analyse}
+
+\piege{«~\code{threads\_per\_env} fixe le nombre de threads.~» Pas dans \code{vectorized.py} : la valeur est remplacée par (CPU $-$ \code{rl\_threads}) / environnements. Avec $20$ CPU, \code{rl\_threads}${}=5$ et six environnements, chacun reçoit deux threads.}
+
+\begin{mesure}{placement, 12 déc.\ 2026, \code{exploration/perf\_bench/layout\_2026-12-12/}}
+Mesuré : \code{bench\_layout.py}, \laySteps{} pas d'environnement par run, \layReps{} répétitions en ordre tourné, nouvelle version, actions aléatoires, sans apprentissage ; chaque processus d'environnement épinglé sur les CPU de sa ligne. D'autres programmes étaient actifs : la première répétition était $20$ à $25\,\%$ plus lente dans toutes les lignes sauf la dernière, donc les rapports sont pris dans une même répétition (dernière colonne : minimum--maximum).
+\end{mesure}

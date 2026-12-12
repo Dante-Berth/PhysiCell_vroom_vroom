@@ -4,6 +4,7 @@
 \newcommand{\dsep}{{,}}
 \input{dtsolver_macros}
 \input{update_macros}
+\input{layout_macros}
 \input{dtcheck_macros}
 
 \title{PhysiCell peut-il utiliser un pas de diffusion plus grand sans changer les épisodes ?\\[2pt]\large Rapport sur les études de graines en $\Delta t$, le pas cellulaire exponentiel et un solveur ADI de Crank--Nicolson}
@@ -664,6 +665,8 @@ Chaque appel de \code{physicell\_step} fait $n+1$ pas de diffusion ; un pas gym 
 \subsection*{F.5 Vitesse contre le PhysiCell d'origine, comme dans l'annexe de la thèse}
 
 \input{update_bench_fr}
+
+\input{layout_fr}
 
 %==========================================================================
 \input{dtcheck_fr}

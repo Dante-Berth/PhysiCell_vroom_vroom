@@ -3,6 +3,7 @@
 \usepackage{array}
 \input{dtsolver_macros}
 \input{update_macros}
+\input{layout_macros}
 \input{dtcheck_macros}
 
 \title{Can PhysiCell use a larger diffusion time step without changing the episodes?\\[2pt]\large Report on the $\Delta t$ seed studies, the exponential cell step and a Crank--Nicolson ADI solver}
@@ -661,6 +662,8 @@ Every call of \code{physicell\_step} runs $n+1$ diffusion steps, so a gym step l
 \subsection*{F.5 Speed against the original PhysiCell, as in the thesis appendix}
 
 \input{update_bench_en}
+
+\input{layout_en}
 
 %==========================================================================
 \input{dtcheck_en}
