@@ -96,7 +96,22 @@ class Basic_Agent
 	std::vector<double> * fraction_transferred_when_ingested; 
 	void release_internalized_substrates( void ); 
 
-	void set_internal_uptake_constants( double dt ); // any time you update the cell volume or rates, should call this function. 
+	void set_internal_uptake_constants( double dt ); // any time you update the cell volume or rates, should call this function.
+
+	// Opt-in cell source/sink time step, read once from BIOFVM_CELL_STEP (changes results):
+	//   unset / "implicit"  implicit Euler over dt, applied after diffusion (upstream, default)
+	//   "exp"               exact exponential solution over dt
+	//   "implicit_strang"   implicit Euler over dt/2, applied before and after diffusion
+	//   "exp_strang"        exact exponential over dt/2, before and after diffusion
+	enum class Cell_step { implicit, exp, implicit_strang, exp_strang };
+	static Cell_step cell_step_mode();
+	static bool cell_step_is_strang() {
+		const Cell_step m = cell_step_mode();
+		return m == Cell_step::implicit_strang || m == Cell_step::exp_strang;
+	}
+private:
+	void set_internal_uptake_constants_opt_in( double dt );
+public:
 
 	void register_microenvironment( Microenvironment* );
 	Microenvironment* get_microenvironment( void ); 

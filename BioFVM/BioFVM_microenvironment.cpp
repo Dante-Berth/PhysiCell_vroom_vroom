@@ -823,6 +823,12 @@ void Microenvironment::simulate_diffusion_decay( double dt )
 		// After the solve, SoA holds the result; soa_dirty defers the single AoS unpack to the
 		// next genuine AoS reader (sensing on the phenotype cadence, or file I/O).
 		sync_soa_from_aos_if_dirty();
+		// BIOFVM_CELL_STEP=*_strang: first half of the cell source/sink step; the cell
+		// update applies the second half after the solve, so each step is C(dt/2) D(dt) C(dt/2).
+		if( Basic_Agent::cell_step_is_strang() )
+		{
+			for( Basic_Agent* a : all_basic_agents ) { a->simulate_secretion_and_uptake( this, dt ); }
+		}
 		diffusion_decay_solver( *this, dt );
 		soa_is_authoritative = true;
 		soa_dirty = true;

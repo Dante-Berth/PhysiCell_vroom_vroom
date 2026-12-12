@@ -49,6 +49,10 @@
 #include "BioFVM_basic_agent.h"
 #include "BioFVM_agent_container.h"
 #include "BioFVM_vector.h" 
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <string>
 
 namespace BioFVM{
 
@@ -129,10 +133,30 @@ void Basic_Agent::update_voxel_index()
 	current_voxel_index= microenvironment->nearest_voxel_index( position );
 }
 
-int mycount = 0; 
+int mycount = 0;
+
+Basic_Agent::Cell_step Basic_Agent::cell_step_mode()
+{
+	static const Cell_step mode = []{
+		const char* e = std::getenv( "BIOFVM_CELL_STEP" );
+		const std::string s = e ? e : "";
+		if( s.empty() || s == "implicit" ) { return Cell_step::implicit; }
+		if( s == "exp" ) { return Cell_step::exp; }
+		if( s == "implicit_strang" ) { return Cell_step::implicit_strang; }
+		if( s == "exp_strang" ) { return Cell_step::exp_strang; }
+		std::cerr << "BIOFVM_CELL_STEP=" << s << ": expected implicit, exp, implicit_strang or exp_strang" << std::endl;
+		std::exit( EXIT_FAILURE );
+	}();
+	return mode;
+}
 
 void Basic_Agent::set_internal_uptake_constants( double dt )
 {
+	if( cell_step_mode() != Cell_step::implicit )
+	{
+		set_internal_uptake_constants_opt_in( dt );
+		return;
+	}
 	// overall form: dp/dt = S*(T-p) - U*p 
 	//   p(n+1) - p(n) = dt*S(n)*T(n) - dt*( S(n) + U(n))*p(n+1)
 	//   p(n+1)*temp2 =  p(n) + temp1
@@ -171,9 +195,46 @@ void Basic_Agent::set_internal_uptake_constants( double dt )
 	cell_source_sink_solver_temp_export2 /= ( (microenvironment->voxels(current_voxel_index)).volume ) ; 
 	// change in surrounding density 
 	
-	volume_is_changed = false; 
-	
-	return; 
+	volume_is_changed = false;
+
+	return;
+}
+
+// Same kernel as the default, rho <- (rho + temp1)/temp2 + export2, with other coefficients.
+// With k = c*(S+U), c = V_cell/V_voxel, rho_eq = c*S*T/k, over a step h the exact solution of
+// d rho/dt = c*S*(T - rho) - c*U*rho is rho_eq + (rho - rho_eq)*e^{-k h}, which the kernel gives with
+// temp2 = e^{k h} and temp1 = expm1(k h)*c*S*T/k. Strang modes use h = dt/2, applied twice per step.
+void Basic_Agent::set_internal_uptake_constants_opt_in( double dt )
+{
+	const Cell_step mode = cell_step_mode();
+	const double h = cell_step_is_strang() ? 0.5 * dt : dt;
+	const double voxel_volume = microenvironment->voxels(current_voxel_index).volume;
+	const double c = volume / voxel_volume;
+	const unsigned int ns = (unsigned int) secretion_rates->size();
+
+	cell_source_sink_solver_temp1.assign( ns, 0.0 );
+	cell_source_sink_solver_temp2.assign( ns, 1.0 );
+	cell_source_sink_solver_temp_export1.assign( ns, 0.0 );
+	cell_source_sink_solver_temp_export2.assign( ns, 0.0 );
+	for( unsigned int s = 0; s < ns; s++ )
+	{
+		const double source = c * (*secretion_rates)[s] * (*saturation_densities)[s];  // c*S*T
+		const double k = c * ( (*secretion_rates)[s] + (*uptake_rates)[s] );
+		if( mode == Cell_step::exp || mode == Cell_step::exp_strang )
+		{
+			const double kh = k * h;
+			cell_source_sink_solver_temp2[s] = std::exp( kh );
+			cell_source_sink_solver_temp1[s] = source * ( kh > 0.0 ? std::expm1( kh ) / k : h );
+		}
+		else
+		{
+			cell_source_sink_solver_temp2[s] = 1.0 + h * k;
+			cell_source_sink_solver_temp1[s] = h * source;
+		}
+		cell_source_sink_solver_temp_export1[s] = h * (*net_export_rates)[s];
+		cell_source_sink_solver_temp_export2[s] = cell_source_sink_solver_temp_export1[s] / voxel_volume;
+	}
+	volume_is_changed = false;
 }
 
 void Basic_Agent::register_microenvironment( Microenvironment* microenvironment_in )
