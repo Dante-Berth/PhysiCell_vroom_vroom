@@ -88,6 +88,12 @@ void SeedRandom( unsigned int input );
 void SeedRandom( void );
 
 double UniformRandom( void );
+// Mechanics (neighbour-search) voxel size in micron: PHYSICELL_MECH_VOXEL if set, else 30 (upstream value).
+// Cells only search the Moore neighbourhood, so it must stay >= the largest cell-cell interaction distance.
+double mechanics_voxel_size_setting( void );
+// PHYSICELL_SKIP_ZERO_DRAWS=1: skip the uniform draw of a Bernoulli event whose probability is <= 0.
+// Same model law, different random stream, so trajectories change for a given seed. Off by default.
+bool skip_zero_probability_draws( void );
 
 int UniformInt( void );
 double NormalRandom( double mean, double standard_deviation );

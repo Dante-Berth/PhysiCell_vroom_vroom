@@ -1264,6 +1264,13 @@ double distance_to_domain_edge(Cell* pCell, Phenotype& phenotype, double dummy)
 	return 9e99; 
 }	
 
+// UniformRandom() < p, or false without consuming a draw when p <= 0 and PHYSICELL_SKIP_ZERO_DRAWS is set.
+static inline bool bernoulli_draw( double p )
+{
+	if( p <= 0.0 && skip_zero_probability_draws() ) { return false; }
+	return UniformRandom() < p;
+}
+
 void standard_cell_cell_interactions( Cell* pCell, Phenotype& phenotype, double dt )
 {
 	if( phenotype.death.dead == true )
@@ -1298,7 +1305,7 @@ void standard_cell_cell_interactions( Cell* pCell, Phenotype& phenotype, double 
 
 			// apoptotic phagocytosis 
 			probability = phenotype.cell_interactions.apoptotic_phagocytosis_rate * dt; 
-			if( UniformRandom() < probability && phagocytosed == false && apoptotic == true ) // add the prior phago check in July 2024  
+			if( bernoulli_draw( probability ) && phagocytosed == false && apoptotic == true ) // add the prior phago check in July 2024  
 			{
 				pCell->ingest_cell(pTarget); 
 				phagocytosed = true; // was missing : bugfix 
@@ -1307,7 +1314,7 @@ void standard_cell_cell_interactions( Cell* pCell, Phenotype& phenotype, double 
 
 			// necrotic phagocytosis 
 			probability = phenotype.cell_interactions.necrotic_phagocytosis_rate * dt; 
-			if( UniformRandom() < probability && phagocytosed == false && necrotic == true ) // add the prior phago check in July 2024  
+			if( bernoulli_draw( probability ) && phagocytosed == false && necrotic == true ) // add the prior phago check in July 2024  
 			{
 				pCell->ingest_cell(pTarget); 
 				phagocytosed = true; // was missing : bugfix 
@@ -1316,7 +1323,7 @@ void standard_cell_cell_interactions( Cell* pCell, Phenotype& phenotype, double 
 
 			// other dead phagocytosis 
 			probability = phenotype.cell_interactions.other_dead_phagocytosis_rate * dt; 
-			if( UniformRandom() < probability && other == true && phagocytosed == false )  
+			if( bernoulli_draw( probability ) && other == true && phagocytosed == false )  
 			{
 				pCell->ingest_cell(pTarget); 
 				phagocytosed = true; // was missing : bugfix 
@@ -1332,7 +1339,7 @@ void standard_cell_cell_interactions( Cell* pCell, Phenotype& phenotype, double 
 			const int n_target = cell_definition_indices_by_name[type_name];
 			if( n_self < 0 ) { n_self = cell_definition_indices_by_name[pCell->type_name]; }
 			probability = phenotype.cell_interactions.live_phagocytosis_rates[n_target] * dt; // s[type] * dt;  
-			if( UniformRandom() < probability && phagocytosed == false ) 
+			if( bernoulli_draw( probability ) && phagocytosed == false ) 
 			{
 				pCell->ingest_cell(pTarget);
 				phagocytosed = true; 
@@ -1349,7 +1356,7 @@ void standard_cell_cell_interactions( Cell* pCell, Phenotype& phenotype, double 
 			probability = attack_ij * immunogenicity_ji * dt; 
 			if( attacked == false && pCell->phenotype.cell_interactions.pAttackTarget == NULL )
 			{
-				if( UniformRandom() < probability ) 
+				if( bernoulli_draw( probability ) ) 
 				{				
 					pCell->phenotype.cell_interactions.pAttackTarget = pTarget; 
 					attacked = true; 
@@ -1392,7 +1399,7 @@ void standard_cell_cell_interactions( Cell* pCell, Phenotype& phenotype, double 
 			// fusion 
 			// assume you can only fuse once cell at a time 
 			probability = phenotype.cell_interactions.fusion_rates[n_target]*dt; // s[type] * dt;  
-			if( UniformRandom() < probability && fused == false  ) 
+			if( bernoulli_draw( probability ) && fused == false  ) 
 			{
 				pCell->fuse_cell(pTarget);
 				fused = true; 

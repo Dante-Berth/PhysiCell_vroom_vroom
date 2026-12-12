@@ -65,6 +65,7 @@
 ###############################################################################
 */
 
+#include <cstdlib>
 #include "PhysiCell_utilities.h"
 #include "PhysiCell_constants.h"
 
@@ -72,8 +73,14 @@
 
 namespace PhysiCell{
 
-thread_local std::mt19937_64 physicell_PRNG_generator; 
-thread_local bool local_pnrg_setup_done = false; 
+static thread_local std::mt19937_64 physicell_PRNG_generator; 
+static thread_local bool local_pnrg_setup_done = false; 
+// static: internal linkage lets the -fPIC extension use the local-dynamic TLS model (fewer __tls_get_addr calls).
+// uniform_real_distribution<double>(0,1) on mt19937_64 is, in libstdc++, generate_canonical<double,53>: one draw
+// scaled by 2^-64 and clamped below 1. UniformRandom computes that directly: same bits with libstdc++ (verified
+// on 2e8 draws and on full gym episodes, GCC 11), about 2x cheaper per draw in the extension. libc++ differs.
+static const double physicell_two_m64 = std::ldexp(1.0, -64);
+static const double physicell_below_one = std::nextafter(1.0, 0.0);
 
 unsigned int physicell_random_seed = 0; 
 std::vector<unsigned int> physicell_random_seeds; 
@@ -147,7 +154,6 @@ double UniformRandom_old_not_thread_safe()
 
 double UniformRandom( void )
 {
-	thread_local std::uniform_real_distribution<double> distribution(0.0,1.0);
 	if( local_pnrg_setup_done == false )
 	{
 		// get my thread number 
@@ -163,7 +169,9 @@ double UniformRandom( void )
 		}
 */
 	}
-    return distribution(physicell_PRNG_generator);
+    double r = static_cast<double>(physicell_PRNG_generator()) * physicell_two_m64;
+    if( r >= 1.0 ) { r = physicell_below_one; }
+    return r;
 
 	// helpful info: https://stackoverflow.com/a/29710970
 /*
@@ -175,6 +183,19 @@ double UniformRandom( void )
 */	
 }
 
+
+double mechanics_voxel_size_setting( void )
+{
+	const char* s = std::getenv("PHYSICELL_MECH_VOXEL");
+	return s ? std::atof(s) : 30.0;
+}
+
+bool skip_zero_probability_draws( void )
+{
+	static const bool on = std::getenv("PHYSICELL_SKIP_ZERO_DRAWS") != NULL
+		&& std::string(std::getenv("PHYSICELL_SKIP_ZERO_DRAWS")) != "0";
+	return on;
+}
 
 int UniformInt()
 {
