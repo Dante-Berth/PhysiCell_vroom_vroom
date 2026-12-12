@@ -50,6 +50,7 @@
 #include "BioFVM_solvers.h"
 #include "BioFVM_diffusion_cuda.h"
 #include "BioFVM_diffusion_spectral.h"
+#include "BioFVM_diffusion_cn_adi.h"
 #include "BioFVM_vector.h"
 #include <cmath>
 #include <cstdlib>
@@ -1367,6 +1368,9 @@ void initialize_microenvironment( void )
 		// opt-in exact spectral step: BIOFVM_SOLVER=spectral (default stays LOD)
 		if( spectral_solver_requested() )
 		{ microenvironment.diffusion_decay_solver = diffusion_decay_solver__constant_coefficients_spectral_2D; }
+		// opt-in second-order ADI step: BIOFVM_SOLVER=cn_adi
+		if( cn_adi_solver_requested() )
+		{ microenvironment.diffusion_decay_solver = diffusion_decay_solver__constant_coefficients_CN_ADI_2D; }
 	}
 	else
 	{

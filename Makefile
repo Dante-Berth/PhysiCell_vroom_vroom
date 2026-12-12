@@ -86,7 +86,7 @@ LINK_COMMAND := $(CC) $(CFLAGS_LINK) $(EXTRA_FLAGS)
 
 BioFVM_OBJECTS := BioFVM_vector.o BioFVM_mesh.o BioFVM_microenvironment.o \
 BioFVM_solvers.o BioFVM_matlab.o BioFVM_utilities.o BioFVM_basic_agent.o \
-BioFVM_MultiCellDS.o BioFVM_agent_container.o BioFVM_diffusion_cuda.o BioFVM_diffusion_spectral.o
+BioFVM_MultiCellDS.o BioFVM_agent_container.o BioFVM_diffusion_cuda.o BioFVM_diffusion_spectral.o BioFVM_diffusion_cn_adi.o
 
 PhysiCell_core_OBJECTS := PhysiCell_phenotype.o PhysiCell_cell_container.o \
 PhysiCell_standard_models.o PhysiCell_cell.o PhysiCell_custom.o \
@@ -139,7 +139,7 @@ test-cuda-gpu:
 # Reuses the BioFVM objects built by `make classic`/`make`.
 INTEG_BIOFVM_OBJS := BioFVM_vector.o BioFVM_mesh.o BioFVM_microenvironment.o \
 	BioFVM_solvers.o BioFVM_matlab.o BioFVM_utilities.o BioFVM_basic_agent.o \
-	BioFVM_MultiCellDS.o BioFVM_agent_container.o BioFVM_diffusion_cuda.o BioFVM_diffusion_spectral.o pugixml.o
+	BioFVM_MultiCellDS.o BioFVM_agent_container.o BioFVM_diffusion_cuda.o BioFVM_diffusion_spectral.o BioFVM_diffusion_cn_adi.o pugixml.o
 
 test-cuda-integration: $(INTEG_BIOFVM_OBJS)
 	$(COMPILE_COMMAND) -I. BioFVM/tests/test_diffusion_cuda_integration.cpp \
@@ -172,7 +172,7 @@ bench-cuda: $(INTEG_BIOFVM_OBJS)
 # avoid linking a stale CPU-fallback build of it (no header deps in this Makefile).
 BENCH_GPU_OBJS := BioFVM_vector.o BioFVM_mesh.o BioFVM_microenvironment.o \
 	BioFVM_solvers.o BioFVM_matlab.o BioFVM_utilities.o BioFVM_basic_agent.o \
-	BioFVM_MultiCellDS.o BioFVM_agent_container.o BioFVM_diffusion_spectral.o pugixml.o
+	BioFVM_MultiCellDS.o BioFVM_agent_container.o BioFVM_diffusion_spectral.o BioFVM_diffusion_cn_adi.o pugixml.o
 
 bench-cuda-gpu: $(BENCH_GPU_OBJS)
 	$(NVCC) $(NVCC_FLAGS) -D BioFVM_USE_CUDA -x cu -c \
@@ -248,7 +248,7 @@ BIOFVM_BASELINE_OBJECTS := \
 	BioFVM_vector.o BioFVM_mesh.o BioFVM_microenvironment.o \
 	BioFVM_solvers_baseline.o BioFVM_matlab.o BioFVM_utilities.o \
 	BioFVM_basic_agent_baseline.o BioFVM_MultiCellDS.o \
-	BioFVM_agent_container.o BioFVM_diffusion_cuda.o BioFVM_diffusion_spectral.o
+	BioFVM_agent_container.o BioFVM_diffusion_cuda.o BioFVM_diffusion_spectral.o BioFVM_diffusion_cn_adi.o
 
 BENCH_OBJECTS_OPT  := $(BioFVM_OBJECTS) $(pugixml_OBJECTS) $(PhysiCell_core_OBJECTS) $(PhysiCell_module_OBJECTS) $(PhysiCell_custom_module_OBJECTS)
 BENCH_OBJECTS_ORIG := $(BIOFVM_BASELINE_OBJECTS) $(pugixml_OBJECTS) $(PhysiCell_core_OBJECTS) $(PhysiCell_module_OBJECTS) $(PhysiCell_custom_module_OBJECTS)
@@ -444,6 +444,9 @@ BioFVM_solvers.o: ./BioFVM/BioFVM_solvers.cpp
 # this same file with nvcc -D BioFVM_USE_CUDA to target a real device.
 BioFVM_diffusion_spectral.o: ./BioFVM/BioFVM_diffusion_spectral.cpp ./BioFVM/BioFVM_diffusion_spectral.h
 	$(COMPILE_COMMAND) -c ./BioFVM/BioFVM_diffusion_spectral.cpp
+
+BioFVM_diffusion_cn_adi.o: ./BioFVM/BioFVM_diffusion_cn_adi.cpp ./BioFVM/BioFVM_diffusion_cn_adi.h
+	$(COMPILE_COMMAND) -c ./BioFVM/BioFVM_diffusion_cn_adi.cpp
 
 BioFVM_diffusion_cuda.o: ./BioFVM/BioFVM_diffusion_cuda.cu ./BioFVM/BioFVM_diffusion_cuda.h
 	$(COMPILE_COMMAND) -x c++ -c ./BioFVM/BioFVM_diffusion_cuda.cu -o BioFVM_diffusion_cuda.o
