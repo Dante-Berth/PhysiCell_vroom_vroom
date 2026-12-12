@@ -1181,7 +1181,9 @@ void Microenvironment::fill_gradient_from_snapshot( unsigned int n )
 	const unsigned int i = n % nxg;
 	const unsigned int j = ( n / nxg ) % nyg;
 	const unsigned int k = n / ( nxg * nyg );
-	const int ij = thomas_i_jump, jj = thomas_j_jump, kj = thomas_k_jump;
+	// Voxel strides from the mesh, not thomas_*_jump: only the LOD solvers set those, so with
+	// another solver (cn_adi, spectral) they stayed 0 and every gradient was 0 (no chemotaxis).
+	const int ij = 1, jj = (int) nxg, kj = (int)( nxg * nyg );
 
 	int xm = -ij, xp = ij; double xs = 1.0 / ( 2.0 * mesh.dx );
 	if( i == 0 )          { xm = 0;  xs = 1.0 / mesh.dx; }
@@ -1228,6 +1230,10 @@ void Microenvironment::compute_gradient_vector( int n )
 	const unsigned int nq = number_of_densities();
 	const unsigned int nv_g = mesh.voxels.size();
 	const double* __restrict__ sg = soa_p;
+	// strides from the mesh (see fill_gradient_from_snapshot)
+	const int thomas_i_jump = 1;
+	const int thomas_j_jump = (int) mesh.x_coordinates.size();
+	const int thomas_k_jump = thomas_j_jump * (int) mesh.y_coordinates.size();
 
 	// d/dx
 	if( indices[0] > 0 && indices[0] < mesh.x_coordinates.size()-1 )
