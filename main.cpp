@@ -233,6 +233,10 @@ int main(int argc, char* argv[]) {
                 }
             }
             size_t next_pulse = 0;
+            // feedback controller: COLD_CTRL="period,fib_threshold,value": every `period` min, if the living fibroblasts exceed the threshold, set ring_drug to value
+            double ctrl_period = 0, ctrl_thr = 0, ctrl_val = 0, ctrl_next = 0;
+            if (const char* ce = std::getenv("COLD_CTRL")) { if (std::sscanf(ce, "%lf,%lf,%lf", &ctrl_period, &ctrl_thr, &ctrl_val) != 3) ctrl_period = 0; }
+            double drug_integral = 0.0; // sum over steps of (mean ring_drug) * dt, in conc*min; written at the end to cost.txt
             // run diffusion time step paced main loop
             bool step = true;
             while (step) {
@@ -240,6 +244,7 @@ int main(int argc, char* argv[]) {
                 // max time reached?
                 if (PhysiCell_globals.current_time > PhysiCell_settings.max_time) {
                     step = false;
+                    { FILE* cf = std::fopen("cost.txt", "w"); if (cf) { std::fprintf(cf, "%.6f\n", drug_integral); std::fclose(cf); } }
                 }
 
                 // on custom time step
@@ -276,6 +281,14 @@ int main(int argc, char* argv[]) {
                     if (di >= 0) for (unsigned int vi = 0; vi < microenvironment.number_of_voxels(); vi++) microenvironment.density_vector(vi)[di] = pulses[next_pulse].second;
                     next_pulse++;
                 }
+                if (ctrl_period > 0 && PhysiCell_globals.current_time >= ctrl_next) {
+                    ctrl_next += ctrl_period; int nf = 0;
+                    for (Cell* pc : (*all_cells)) if (pc->type_name == "fibroblast" && !pc->phenotype.death.dead) nf++;
+                    int di = microenvironment.find_density_index("ring_drug");
+                    if (nf > ctrl_thr && di >= 0) for (unsigned int vi = 0; vi < microenvironment.number_of_voxels(); vi++) microenvironment.density_vector(vi)[di] = ctrl_val;
+                }
+                { int di = microenvironment.find_density_index("ring_drug"); if (di >= 0) { double sm = 0; unsigned int nv = microenvironment.number_of_voxels();
+                    for (unsigned int vi = 0; vi < nv; vi++) sm += microenvironment.density_vector(vi)[di]; drug_integral += (sm / nv) * diffusion_dt; } }
                 // run microenvironment
                 microenvironment.simulate_diffusion_decay(diffusion_dt);
 

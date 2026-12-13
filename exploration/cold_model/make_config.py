@@ -29,6 +29,9 @@ CONSTANTS = dict(
     kill_max=0.01, kill_half=5.0, kill_hill=2,                 # tumor apoptosis rate vs accumulated damage
     barrier_half=0.5, barrier_hill=4, barrier_floor=0.3,   # floor = residual CD8 speed (um/min) inside the barrier
    
+    fib_rate=0.0,                                              # 1/min, fibroblast division (hidden per layout in the reform test)
+    cd8_tox_max=0.01, cd8_tox_half=1.2, cd8_tox_hill=4,       # ring_drug raises CD8 apoptosis (0.01 max = 1/100 min)
+    fib_contact_half=3.0, fib_contact_hill=4,                 # fibroblast division stops when crowded (contact count)
     fib_adhesion=2.0, fib_repulsion=25.0,
 )
 C = CONSTANTS
@@ -132,7 +135,7 @@ def set_volume(ph, v):
     set_text(vol, "total", v); set_text(vol, "nuclear", v * 0.2)
 
 
-def build(src_xml, out_xml, ring_drug, ring, seed, max_time, rows=None):   # rows: [(x, y, type)] from gen_layouts.py, else the fixed disc layout
+def build(src_xml, out_xml, ring_drug, ring, seed, max_time, rows=None, fib_rate=None):   # rows: [(x, y, type)] from gen_layouts.py, else the fixed disc layout
     tree = ET.parse(src_xml); r = tree.getroot()
     # domain and time steps
     d = r.find("domain"); L = C["domain"]
@@ -186,7 +189,7 @@ def build(src_xml, out_xml, ring_drug, ring, seed, max_time, rows=None):   # row
     set_text(p(cd8), "cycle/phase_transition_rates/rate", 0)
     # fibroblast: static wall, sticky and hard
     set_volume(p(fib), C["fib_volume"]); set_text(p(fib), "motility/speed", 0.0)
-    set_text(p(fib), "cycle/phase_transition_rates/rate", 0)
+    set_text(p(fib), "cycle/phase_transition_rates/rate", C["fib_rate"] if fib_rate is None else fib_rate)
     set_text(p(fib), "mechanics/cell_cell_adhesion_strength", C["fib_adhesion"])
     set_text(p(fib), "mechanics/cell_cell_repulsion_strength", C["fib_repulsion"])
     for k in p(fib).findall("mechanics/cell_adhesion_affinities/cell_adhesion_affinity"):
@@ -200,6 +203,8 @@ def build(src_xml, out_xml, ring_drug, ring, seed, max_time, rows=None):   # row
         f.write(f"tumor,damage,increases,apoptosis,{C['kill_max']},{C['kill_half']},{C['kill_hill']},0\n")
         # stromal barrier: contact with a fibroblast stops a CD8 (the physical ring alone did not block them, gate 1 run 1)
         f.write(f"cd8,contact with fibroblast,decreases,migration speed,{C['barrier_floor']},{C['barrier_half']},{C['barrier_hill']},0\n")
+        f.write(f"fibroblast,contact with fibroblast,decreases,cycle entry,0,{C['fib_contact_half']},{C['fib_contact_hill']},0\n")
+        if C['cd8_tox_max'] > 0: f.write(f"cd8,ring_drug,increases,apoptosis,{C['cd8_tox_max']},{C['cd8_tox_half']},{C['cd8_tox_hill']},0\n")
         f.write(f"fibroblast,ring_drug,increases,apoptosis,{C['ring_kill_max']},{C['ring_kill_half']},{C['ring_kill_hill']},0\n")
     rs = r.find("cell_rules/rulesets/ruleset")
     set_text(rs, "folder", os.path.dirname(rules)); set_text(rs, "filename", os.path.basename(rules))
