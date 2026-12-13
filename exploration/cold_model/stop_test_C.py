@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import make_config as mc, analyse, gen_layouts as gl
 W, O = sys.argv[1], sys.argv[2]; SEEDS = [int(s) for s in sys.argv[3].split(",")]; CORES = [int(c) for c in sys.argv[4].split(",")]
 T = float(sys.argv[5]) if len(sys.argv) > 5 else 2880.0
-RATES = [0.0, 7e-4, 2e-3]                      # hidden fibroblast division rate (1/min), by (layout // 3) % 3
+RATES = [float(x) for x in os.environ.get("RATES", "0,7e-4,2e-3").split(",")]                      # hidden fibroblast division rate (1/min), by (layout // 3) % 3
 POL = {0: ("P", ""), 1: ("P", "0:1.0"), 2: ("P", "0:0.5"), 3: ("P", "0:0.5,960:0.5,1920:0.5"), 4: ("P", "0:0.5,480:0.5,960:0.5,1440:0.5,1920:0.5,2400:0.5"),
        5: ("P", "0:1.0,1440:1.0"), 6: ("P", "0:2.0"),
        7: ("C", "240,60,0.5"), 8: ("C", "240,20,0.5"), 9: ("C", "240,20,1.0"), 10: ("C", "120,5,0.5")}
