@@ -329,6 +329,7 @@ class PhysiCellModelWrapper(gym.Wrapper):
         action_delta_max=None,
         frequence_episode_test=3,
         action_mode: str = "targeted",
+        dose_max: float = 1.0,
     ):
         """
         Wraps a PhysiCell environment to use a flat continuous Box action space.
@@ -360,6 +361,12 @@ class PhysiCellModelWrapper(gym.Wrapper):
         # ── Action space ────────────────────────────────────────
         low = np.array([env.action_space[v].low[0] for v in list_variable_name])
         high = np.array([env.action_space[v].high[0] for v in list_variable_name])
+        # dose_max < 1 (2026-12-12): the agent's dose range becomes [0, dose_max] (component 0 is drug_1_dose).
+        # 1/15.9 = 0.063 makes the full uniform dose cost what the largest targeted disc costs.
+        self.dose_max = float(dose_max)
+        if not 0.0 < self.dose_max <= 1.0:
+            raise ValueError(f"dose_max must be in (0, 1], got {dose_max}")
+        high[0] = min(high[0], self.dose_max)
         self._action_space = Box(
             low=low,
             high=high,

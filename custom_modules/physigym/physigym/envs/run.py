@@ -24,6 +24,7 @@ from nn import Actor, QNetwork
 from rb import ReplayBuffer
 
 import queue
+import calib  # exact soft-return calibration (critic study, 2026-11-22)
 from torch.multiprocessing import Event, Queue
 import itertools
 
@@ -149,7 +150,7 @@ def actor_process(
         except queue.Empty:
             pass
 
-        if local_step <= d_arg["rl"]["learning_starts"]:
+        if local_step <= d_arg["rl"].get("random_steps", d_arg["rl"]["learning_starts"]):
             actions = np.array(
                 [envs.action_space.sample() for _ in range(num_envs)],
                 dtype=np.float32,
@@ -411,7 +412,7 @@ def actor_process_async(
 
     num_envs = envs.num_envs
     action_repeat = int(d_arg["rl"].get("action_repeat", 1))
-    learning_starts = d_arg["rl"]["learning_starts"]
+    random_steps = d_arg["rl"].get("random_steps", d_arg["rl"]["learning_starts"])
 
     # ── Per-env state machines ─────────────────────────────────────────
     # Each env independently: holds one action for `action_repeat` sub-steps,
@@ -436,19 +437,23 @@ def actor_process_async(
         return single.copy() if isinstance(single, np.ndarray) else single
 
     def _compute_action(o_single):
-        """Action for ONE env's observation (adds/removes the batch axis)."""
-        if local_step[0] <= learning_starts:
-            return np.asarray(envs.action_space.sample(), dtype=np.float32)
+        """Action for ONE env's observation (adds/removes the batch axis).
+
+        Returns (action, log pi(action | obs)). The log-probability is the one the sampler computed
+        (tanh-corrected, summed over the action dimensions, as in the critic target); it is NaN while
+        the actions are still uniform random. Kept for the exact soft-return calibration."""
+        if local_step[0] <= random_steps:
+            return np.asarray(envs.action_space.sample(), dtype=np.float32), float("nan")
         with torch.no_grad():
             if is_graph:
                 # wrap single graph obs as a batch of 1
                 batched = {k: np.expand_dims(v, 0) for k, v in o_single.items()}
                 pyg = obs_to_pyg(batched, "cpu")
-                a_t, _, _ = actor_local.get_action(pyg)
+                a_t, lp_t, _ = actor_local.get_action(pyg)
             else:
                 x = torch.from_numpy(np.expand_dims(o_single, 0)).cpu()
-                a_t, _, _ = actor_local.get_action(x)
-            return a_t.cpu().numpy()[0].astype(np.float32)
+                a_t, lp_t, _ = actor_local.get_action(x)
+            return a_t.cpu().numpy()[0].astype(np.float32), float(lp_t.reshape(-1)[0])
 
     local_step = [0]  # boxed so _compute_action can read it
     episode_returns = np.zeros(num_envs, dtype=np.float64)
@@ -459,12 +464,33 @@ def actor_process_async(
     block_reward = np.zeros(num_envs, dtype=np.float64)
     block_rep = np.zeros(num_envs, dtype=np.int64)  # sub-steps done this block
 
+    # Exact calibration payload (critic study): per env, the blocks of the episode being played, kept only
+    # for the episodes that are scored: every test episode, and one train episode in `calib_train_every`.
+    # Each entry is (obs at block start, block action, block reward, log pi of the action).
+    calib_on = bool(d_arg["rl"].get("calib_online", True)) and not is_graph
+    calib_train_every = int(d_arg["rl"].get("calib_train_every", 5))
+    block_logp = np.full(num_envs, np.nan)
+    calib_buf = [[] for _ in range(num_envs)]
+    calib_sel = [None] * num_envs  # None = not decided yet for the current episode
+    calib_ep_count = np.zeros(num_envs, dtype=np.int64)
+
     def _start_block(i, o_single):
         block_start_obs[i] = o_single
-        block_action[i] = _compute_action(o_single)
+        block_action[i], block_logp[i] = _compute_action(o_single)
         block_reward[i] = 0.0
         block_rep[i] = 0
         envs.step_send(i, block_action[i])
+
+    # Continued run (--resume_warmup): no decision before the checkpoint's policy has arrived. Without this wait,
+    # the first blocks would be played by the freshly initialised network.
+    if d_arg["rl"].get("resume_warmup", 0) > 0:
+        while not stop_event.is_set():
+            try:
+                actor_local.load_state_dict(actor_queue.get(timeout=1.0))
+                print("[resume_warmup] actor: checkpoint policy loaded before the first decision", flush=True)
+                break
+            except queue.Empty:
+                continue
 
     # Prime the pump: every live env gets its first block dispatched.
     for i in range(num_envs):
@@ -521,6 +547,31 @@ def actor_process_async(
 
                 local_step[0] += 1
 
+                _calib_payload = None
+                if calib_on:
+                    _tt = info.get("train_test", "train")
+                    if calib_sel[i] is None:
+                        calib_sel[i] = (_tt == "test") or (
+                            calib_train_every > 0 and calib_ep_count[i] % calib_train_every == 0
+                        )
+                    if calib_sel[i]:
+                        calib_buf[i].append(
+                            (block_start_obs[i], block_action[i], float(block_reward[i]), float(block_logp[i]))
+                        )
+                    if done:
+                        _bl = calib_buf[i]
+                        if calib_sel[i] and _bl and np.all(np.isfinite([b[3] for b in _bl])):
+                            _calib_payload = {
+                                "obs": np.stack([b[0] for b in _bl]),
+                                "act": np.stack([b[1] for b in _bl]).astype(np.float32),
+                                "rew": np.asarray([b[2] for b in _bl], dtype=np.float64),
+                                "logp": np.asarray([b[3] for b in _bl], dtype=np.float64),
+                                "truncated": bool(info.get("TimeLimit.truncated", False)),
+                            }
+                        calib_buf[i] = []
+                        calib_sel[i] = None
+                        calib_ep_count[i] += 1
+
                 if done:
                     _emit_episode_stats(
                         stats_queue,
@@ -529,6 +580,7 @@ def actor_process_async(
                         float(episode_returns[i]),
                         local_step[0],
                         begin_time,
+                        calib_blocks=_calib_payload,
                     )
                     episode_returns[i] = 0.0
 
@@ -589,7 +641,7 @@ def _bootstrap_fix(done, info, no, enabled, conv=lambda x: x):
     return bool(done), no
 
 
-def _emit_episode_stats(stats_queue, i, info, ep_ret, local_step, begin_time):
+def _emit_episode_stats(stats_queue, i, info, ep_ret, local_step, begin_time, calib_blocks=None):
     """Shared episode-stat emission (same dict shape the learner expects)."""
     train_test = info.get("train_test", "train")
     step_ep = info.get("step_episode", 0)
@@ -609,6 +661,8 @@ def _emit_episode_stats(stats_queue, i, info, ep_ret, local_step, begin_time):
     }
     if train_test == "test" and "q_calibration_data" in info:
         stat_entry["q_calibration_data"] = info["q_calibration_data"]
+    if calib_blocks is not None:
+        stat_entry["calib_blocks"] = calib_blocks
     try:
         stats_queue.put_nowait(stat_entry)
     except queue.Full:
@@ -622,12 +676,18 @@ def _emit_episode_stats(stats_queue, i, info, ep_ret, local_step, begin_time):
     )
 
 
-def run_random_policy(d_arg):
-    """Baseline: run a uniformly random policy, log episode stats, no learning."""
+def run_random_policy(d_arg, zero_dose=False):
+    """Baseline: run a uniformly random policy, log episode stats, no learning.
+
+    zero_dose=True (--mode zero, 2026-11-26): the same loop with the dose component of every action set to the low
+    bound of the action space (no drug); the other components stay random and have no effect without drug. Both
+    modes also write one line per finished episode to <output_dir>/episodes.csv (split, layout family, return,
+    length, decisions so far), so the reference can be read without wandb."""
+    policy_tag = "zero" if zero_dose else "random"
     device_str = (
         "cuda" if d_arg["simulation"]["cuda"] and torch.cuda.is_available() else "cpu"
     )
-    print(f"[random] Running random policy baseline on {device_str}")
+    print(f"[{policy_tag}] Running {policy_tag} policy baseline on {device_str}")
 
     envs = vec_envs(d_arg)
     obs = envs.reset()
@@ -649,9 +709,15 @@ def run_random_policy(d_arg):
     if d_arg["simulation"]["wandb_track"]:
         run = wandb.init(
             project=d_arg["wandb"]["project"] if "wandb" in d_arg else "SAC_ASYNC_TIP",
-            name=Path(output_dir).name,
+            name=f"{policy_tag.upper()}_{Path(output_dir).name}",
             config=d_arg,
         )
+
+    os.makedirs(output_dir, exist_ok=True)
+    ep_csv = open(os.path.join(output_dir, "episodes.csv"), "w")
+    ep_csv.write("split,type_mode,return,length,decisions,dose_spent\n")
+    dose_acc = np.zeros(num_envs, dtype=np.float64)  # drug spent per episode (info["dose_spent"] summed over steps)
+    dose_low = float(np.asarray(envs.action_space.low).ravel()[0])
 
     pbar = tqdm(total=total_steps, dynamic_ncols=True)
 
@@ -663,6 +729,8 @@ def run_random_policy(d_arg):
                 [envs.action_space.sample() for _ in range(num_envs)],
                 dtype=np.float32,
             )
+            if zero_dose:  # component 0 is drug_1_dose in both action modes
+                actions.reshape(num_envs, -1)[:, 0] = dose_low
 
             # Per-env action-repeat latching — same rationale as the SAC actor
             # loop: one env finishing must not truncate the repeat block for the
@@ -674,6 +742,8 @@ def run_random_policy(d_arg):
             for _rep in range(action_repeat):
                 step_obs, step_rewards, step_dones, step_infos = envs.step(actions)
                 accumulated_rewards += step_rewards.astype(np.float32) * (~latched)
+                for _i in np.where(~latched)[0]:
+                    dose_acc[_i] += float(step_infos[_i].get("dose_spent", 0.0))
                 if lat_next_obs is None:
                     if isinstance(step_obs, dict):
                         lat_next_obs = {k: v.copy() for k, v in step_obs.items()}
@@ -759,8 +829,11 @@ def run_random_policy(d_arg):
                     else:
                         for tag, val in log_dict.items():
                             writer.add_scalar(tag, val, local_step)
+                    ep_csv.write(f"{split},{typemode},{ep_ret:.6f},{ep_len},{local_step},{dose_acc[i]:.6f}\n")
+                    dose_acc[i] = 0.0
+                    ep_csv.flush()
                     print(
-                        f"[random] step={local_step}  ep_return={ep_ret:.3f}  "
+                        f"[{policy_tag}] step={local_step}  ep_return={ep_ret:.3f}  "
                         f"ep_len={ep_len}  autocorr={a_autocorr:.3f}  mode={split}/{typemode}"
                     )
                     episode_returns[i] = 0.0
@@ -769,8 +842,9 @@ def run_random_policy(d_arg):
             pbar.update(num_envs - len(envs.dead_envs))
 
     except KeyboardInterrupt:
-        print("[random] Interrupted.")
+        print(f"[{policy_tag}] Interrupted.")
     finally:
+        ep_csv.close()
         pbar.close()
         envs.close()
         writer.close()
@@ -1217,6 +1291,7 @@ def run_async_sac(d_arg):
         pbar = tqdm(total=total_timesteps, dynamic_ncols=True)
         _prev_drained = 0
         _grad_budget = 0.0
+        _warmup_open = d_arg["rl"].get("resume_warmup", 0) > 0
         _episode_count = {}
         # Track the last grad_step at which we checkpointed so the periodic
         # save triggers on *crossing* a multiple of ckpt_frequency rather than
@@ -1224,6 +1299,47 @@ def run_async_sac(d_arg):
         # in chunks and would otherwise skip over exact multiples.
         _last_ckpt_step = resume_grad_steps
         _obs_stats_done = False
+
+        # ── Exact calibration of the critic on one played episode (critic study, 2026-11-22) ──
+        # Q1(s_t, a_t) at each decision block against the soft return G_t of calib.py, built from the
+        # rewards, the log-probabilities of the sampled actions and the CURRENT alpha. The raw arrays go
+        # to <output_dir>/calib/*.npz so any convention can be recomputed offline; vector observations
+        # are saved too (aliasing analysis), images are not (2.6 MB per episode).
+        calib_dir = os.path.join(output_dir, "calib")
+        _graph_obs = "graph" in d_arg["model"]["observation_mode"]  # graph observations are not scored
+        _calib_n = [0]
+
+        def calibrate_stat(stat, cb, split, tag):
+            gamma_c = float(d_arg["rl"]["gamma"])
+            a_now = float(log_alpha.exp().item()) if d_arg["rl"]["autotune"] else float(d_arg["rl"]["alpha"])
+            rs = float(_rs or 1.0)  # Q is in scaled reward units when --reward_scale is on
+            qf1.eval()
+            qf2.eval()
+            try:
+                q1, q2 = calib.q_values(qf1, qf2, cb["obs"], cb["act"], device)
+            finally:
+                qf1.train()
+                qf2.train()
+            r = cb["rew"] * rs
+            G = calib.soft_return(r, cb["logp"], a_now, gamma_c)
+            sm = calib.episode_summary(q1, q2, G)
+            os.makedirs(calib_dir, exist_ok=True)
+            _calib_n[0] += 1
+            arrays = dict(
+                q1=q1, q2=q2, G=G, r=r, logp=cb["logp"], t=np.arange(len(G)), alpha=a_now, gamma=gamma_c,
+                reward_scale=rs, split=split, tag=tag, type_mode=str(stat.get("type_mode", "")),
+                truncated=bool(cb["truncated"]), drained=int(drained), grad_steps=int(grad_steps),
+                episode_return=float(stat["episode_return"]),
+            )
+            if cb["obs"].ndim == 2:
+                arrays["obs"] = cb["obs"].astype(np.float32)
+            np.savez_compressed(
+                os.path.join(calib_dir, f"{tag}_{split}_{int(drained):08d}_{_calib_n[0]:05d}.npz"), **arrays
+            )
+            return {
+                f"charts/{tag}_{split}_bias_q1": sm["bias_q1"],
+                f"charts/{tag}_{split}_bias_qmin": sm["bias_qmin"],
+            }
 
         while drained < total_timesteps:
             pbar.update(drained - pbar.n)
@@ -1332,7 +1448,13 @@ def run_async_sac(d_arg):
                     log_dict["charts/test_q_bias"] = float(
                         np.mean(q_errors)
                     )  # + = overestimate
-                    log_dict["charts/test_q_mae"] = float(np.mean(np.abs(q_errors)))
+
+                _cb = stat.get("calib_blocks", None)
+                if _cb is not None and not _graph_obs:
+                    try:
+                        log_dict.update(calibrate_stat(stat, _cb, split, "calib"))
+                    except Exception as _e:  # a calibration failure must never stop the training
+                        print(f"[calib] skipped one episode: {_e!r}")
 
                 if d_arg["simulation"]["wandb_track"]:
                     run.log(log_dict, step=drained)
@@ -1385,6 +1507,15 @@ def run_async_sac(d_arg):
             # Accumulate budget so the outer loop spinning faster than
             # the drain thread never loses fractional credits.
             grad_utd = d_arg["rl"].get("grad_utd", 2.0)
+            if _warmup_open:
+                # continued run: the warm-up decisions only fill the buffer, they earn no gradient step
+                _warmup_open = False
+                _prev_drained = drained
+                print(
+                    f"[resume_warmup] learner: {rb.size} transitions of the checkpoint policy in the buffer, "
+                    f"learning starts at drained={drained}, grad_steps={grad_steps}",
+                    flush=True,
+                )
             _grad_budget += (drained - _prev_drained) * grad_utd
             _prev_drained = drained
             if _grad_budget < 1.0:
@@ -1502,22 +1633,16 @@ def run_async_sac(d_arg):
                         _, _lp, _ = actor.get_action(state)
                         _extra = {
                             "charts/q1_mean": q1.mean().item(),
+                            # with q1_mean gives the batch bias e_bar = q1_mean - target_mean, hence the split of
+                            # qf1_loss_norm into 1 - EV and the bias share e_bar^2 / var(target)
                             "charts/target_mean": next_q.mean().item(),
                             "charts/target_std": next_q.std().item(),
                             "charts/qf_grad_norm": float(qf_grad_norm),
                             "charts/entropy": (-_lp).mean().item(),
-                            "charts/done_frac": _dm.float().mean().item(),
-                            "charts/reward_scale": _rs,
-                            "charts/reward_mean": reward.mean().item(),
-                            "charts/reward_std": reward.std().item(),
                         }
                         if _dm.any():
                             _extra["charts/td_rmse_done"] = (
                                 _td2[_dm].mean().sqrt().item()
-                            )
-                        if (~_dm).any():
-                            _extra["charts/td_rmse_notdone"] = (
-                                _td2[~_dm].mean().sqrt().item()
                             )
                         # Scale-free fit of the critic. The squared TD loss grows with the
                         # spread of the targets as the policy improves, so it cannot show
@@ -1526,10 +1651,11 @@ def run_async_sac(d_arg):
                         _tvar = next_q.var().item()
                         if _tvar > 0:
                             _extra["charts/qf1_loss_norm"] = qf1_loss.item() / _tvar
+                            # rel_td = TD error / target spread = sqrt(qf1_loss_norm)
+                            _extra["charts/rel_td"] = (qf1_loss.item() / _tvar) ** 0.5
                     run.log(
                         {
                             "charts/qf1_loss": qf1_loss.item(),
-                            "charts/qf2_loss": qf2_loss.item(),
                             "charts/alpha": alpha,
                             **_extra,
                         },
@@ -1553,6 +1679,47 @@ def run_async_sac(d_arg):
                     )
                 except queue.Full:
                     pass
+
+        # ── Final calibration phase (critic study): networks frozen, no gradient step ──────────────
+        # The actor receives the final policy once; episodes that started before it did are discarded
+        # (heuristic: `final_calib_discard_s` seconds). Then the next episodes of each split are scored
+        # with the final critic, until `final_calib_episodes` per split or `final_calib_minutes`.
+        _n_final = int(d_arg["rl"].get("final_calib_episodes", 0))
+        if _n_final > 0 and not _graph_obs and d_arg["rl"].get("async_actor", False):
+            _msg = f"[calib] final phase: {_n_final} episodes per split, cap {d_arg['rl'].get('final_calib_minutes', 30)} min"
+            print(_msg)
+            _final_state = {k: v.detach().cpu() for k, v in actor.state_dict().items()}
+            for _try in range(2):
+                try:
+                    actor_queue.put_nowait(_final_state)
+                    break
+                except queue.Full:
+                    try:
+                        actor_queue.get_nowait()
+                    except queue.Empty:
+                        pass
+            _t0 = time.time()
+            _t_end = _t0 + 60.0 * float(d_arg["rl"].get("final_calib_minutes", 30))
+            _t_keep = _t0 + float(d_arg["rl"].get("final_calib_discard_s", 120))
+            _cnt = {"train": 0, "test": 0}
+            while time.time() < _t_end and min(_cnt.values()) < _n_final:
+                try:
+                    stat = stats_queue.get(timeout=2.0)
+                except queue.Empty:
+                    continue
+                _cb = stat.get("calib_blocks", None)
+                _sp = stat["train_test"]
+                if _cb is None or time.time() < _t_keep or _cnt.get(_sp, _n_final) >= _n_final:
+                    continue
+                try:
+                    _out = calibrate_stat(stat, _cb, _sp, "final")
+                except Exception as _e:
+                    print(f"[calib] final episode skipped: {_e!r}")
+                    continue
+                _cnt[_sp] += 1
+                if d_arg["simulation"]["wandb_track"]:
+                    run.log(_out, step=drained)
+            print(f"[calib] final phase done: {_cnt} episodes scored in {time.time() - _t0:.0f} s")
 
     except KeyboardInterrupt:
         print("Interrupted by user — shutting down.")
@@ -1671,6 +1838,14 @@ if __name__ == "__main__":
         default=None,
         help="Path to a .pt checkpoint produced by save_checkpoint() to resume from.",
     )
+    parser.add_argument(
+        "--resume_warmup",
+        type=int,
+        default=0,
+        help="Continue the training of --resume: the checkpoint has no replay buffer, so its policy (no random "
+        "action) first plays this many decisions without any gradient step, then learning restarts. The warm-up "
+        "counts in --total_timesteps and replaces --learning_starts. 0 = off (unchanged behaviour).",
+    )
     parser.add_argument("--name", default="TME_V2")
     parser.add_argument("--wandb", default="true")
     parser.add_argument("--entity", default="corporate-manu-sureli")
@@ -1703,6 +1878,21 @@ if __name__ == "__main__":
         help="Override drug_1's diffusion coefficient (micron^2/min). C13 uses 30.",
     )
     parser.add_argument("--frequence_episode_test", type=int, default=4)
+    parser.add_argument(
+        "--calib_online",
+        default="true",
+        help="Score the critic on played episodes (all test episodes, one train episode in "
+        "--calib_train_every) against the exact soft return; async actor only.",
+    )
+    parser.add_argument("--calib_train_every", type=int, default=5, help="0 = test episodes only")
+    parser.add_argument(
+        "--final_calib_episodes",
+        type=int,
+        default=0,
+        help="After training, freeze the networks and score this many train and this many test episodes (0 = off).",
+    )
+    parser.add_argument("--final_calib_minutes", type=float, default=30.0)
+    parser.add_argument("--final_calib_discard_s", type=float, default=120.0)
     parser.add_argument("--img_mc_grid_size", type=int, default=64)
     parser.add_argument("--w_cell", type=float, default=0.3)
     parser.add_argument(
@@ -1757,6 +1947,13 @@ if __name__ == "__main__":
     )
     parser.add_argument("--action_mode", type=str, default="full")
     parser.add_argument(
+        "--dose_max",
+        type=float,
+        default=1.0,
+        help="Upper bound of the commanded dose (default 1). 0.063 = 1/15.9: the uniform "
+        "action then costs what the largest targeted disc costs.",
+    )
+    parser.add_argument(
         "--heuristic_radius",
         type=float,
         default=10.0,
@@ -1774,8 +1971,9 @@ if __name__ == "__main__":
         "--mode",
         type=str,
         default="train",
-        choices=["train", "random", "heuristic"],
-        help="'train' runs SAC; 'random' runs a random-policy baseline; "
+        choices=["train", "random", "zero", "heuristic"],
+        help="'train' runs SAC; 'random' runs a random-policy baseline; 'zero' the same with no drug (dose at its "
+        "low bound); "
         "'heuristic' runs the macrophage-aware rule-based baseline "
         "(inject at tumour-adjacent macrophages).",
     )
@@ -1861,14 +2059,20 @@ if __name__ == "__main__":
         "action_delta_max": _action_delta_max,
         "frequence_episode_test": args.frequence_episode_test,
         "action_mode": args.action_mode,
+        "dose_max": args.dose_max,
     }
 
+    if args.resume_warmup > 0 and not (args.resume and b_async_actor):
+        parser.error("--resume_warmup needs --resume and the asynchronous actor")
     d_arg_rl = {
         "total_timesteps": args.total_timesteps,
         "buffer_size": args.buffer_size,
         "rb_on_gpu": str(args.rb_on_gpu).lower().startswith("t"),
         "batch_size": args.batch_size_multiplier * args.num_envs,
-        "learning_starts": args.learning_starts,
+        "learning_starts": args.resume_warmup if args.resume_warmup > 0 else args.learning_starts,
+        # decisions played with random actions; none when a run continues a checkpoint
+        "random_steps": -1 if args.resume_warmup > 0 else args.learning_starts,
+        "resume_warmup": args.resume_warmup,
         "num_loops": args.num_loops,
         "policy_frequency": args.policy_frequency,
         "target_network_frequency": args.target_network_frequency,
@@ -1886,6 +2090,11 @@ if __name__ == "__main__":
         "q_lr_decay": str(args.q_lr_decay).lower().startswith("t"),
         "aug_shift": args.aug_shift,
         "reward_scale": args.reward_scale,
+        "calib_online": str(args.calib_online).lower().startswith("t"),
+        "calib_train_every": args.calib_train_every,
+        "final_calib_episodes": args.final_calib_episodes,
+        "final_calib_minutes": args.final_calib_minutes,
+        "final_calib_discard_s": args.final_calib_discard_s,
         "q_lr": args.q_lr,
         "alpha_init": args.alpha_init,
         "huber": str(args.huber).lower().startswith("t"),
@@ -1954,6 +2163,8 @@ if __name__ == "__main__":
 
     if args.mode == "random":
         run_random_policy(d_arg=d_arg)
+    elif args.mode == "zero":
+        run_random_policy(d_arg=d_arg, zero_dose=True)
     elif args.mode == "heuristic":
         run_heuristic_policy(d_arg=d_arg)
     else:
