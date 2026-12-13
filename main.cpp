@@ -221,6 +221,18 @@ int main(int argc, char* argv[]) {
             double mcds_countdown = PhysiCell_settings.full_save_interval;
             double svg_countdown = PhysiCell_settings.SVG_save_interval;
 
+            // cold-model dosing schedule: COLD_PULSES="t:v,t:v" sets ring_drug to v in every voxel at time t (min)
+            std::vector<std::pair<double,double>> pulses;
+            if (const char* pe = std::getenv("COLD_PULSES")) {
+                std::string ps(pe); size_t p0 = 0;
+                while (p0 < ps.size()) {
+                    size_t p1 = ps.find(',', p0); if (p1 == std::string::npos) p1 = ps.size();
+                    std::string tok = ps.substr(p0, p1 - p0); size_t c = tok.find(':');
+                    if (c != std::string::npos) pulses.push_back({std::atof(tok.substr(0, c).c_str()), std::atof(tok.substr(c + 1).c_str())});
+                    p0 = p1 + 1;
+                }
+            }
+            size_t next_pulse = 0;
             // run diffusion time step paced main loop
             bool step = true;
             while (step) {
@@ -259,6 +271,11 @@ int main(int argc, char* argv[]) {
                 // Put diffusion time scale code here!
                 //std::cout << "processing diffusion time step observation block ... " << std::endl << std::endl;
 
+                while (next_pulse < pulses.size() && PhysiCell_globals.current_time >= pulses[next_pulse].first) {
+                    int di = microenvironment.find_density_index("ring_drug");
+                    if (di >= 0) for (unsigned int vi = 0; vi < microenvironment.number_of_voxels(); vi++) microenvironment.density_vector(vi)[di] = pulses[next_pulse].second;
+                    next_pulse++;
+                }
                 // run microenvironment
                 microenvironment.simulate_diffusion_decay(diffusion_dt);
 
